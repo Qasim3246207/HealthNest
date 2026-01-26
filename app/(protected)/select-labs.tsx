@@ -1,8 +1,7 @@
-import { SearchIcon } from "@/assets/svg";
 import AppButton from "@/component/AppButton";
 import FilterChip from "@/component/FilterChip";
-import FormInput from "@/component/FormInput";
-import LabCard from "@/component/LabCard";
+import LabCard, { LabCardData } from "@/component/LabCard";
+import LoadingScreen from "@/component/LoadingScreen";
 import StatCard from "@/component/StatCard";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { LabInfo, useAuthContext, User } from "@/hooks/useFirebaseAuth";
@@ -10,76 +9,62 @@ import FeedbackComplaintService from "@/services/FeedbackComplaintService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    RefreshControl,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Animated,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type FilterType = "All" | "Home Sampling" | "Rated" | "Popular";
-
-// Lab data structure for cards
-interface LabCardData {
-  id: string;
-  name: string;
-  description: string;
-  image: any;
-  rating: number;
-  reviews: number;
-  distance: string;
-  openTime: string;
-  testsAvailable: number;
-  accredited: boolean;
-  homeCollection: boolean;
-  city: string;
-  servicesOffered: string;
-}
+type FilterType = "all" | "home" | "rated" | "popular";
 
 const SelectLabs = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { getAllUsers } = useAuthContext();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLab, setSelectedLab] = useState<string | null>(null);
-  const [selectedFilter, setSelectedFilter] = useState<FilterType>("All");
+  const [selectedFilter, setSelectedFilter] = useState<FilterType>("all");
   const [labs, setLabs] = useState<LabCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   // Animation refs
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
+  const headerAnim = useRef(new Animated.Value(0)).current;
 
-  const filterOptions: Array<{ label: FilterType; icon: keyof typeof Ionicons.glyphMap }> = [
-    { label: "All", icon: "grid" },
-    { label: "Home Sampling", icon: "home" },
-    { label: "Rated", icon: "star" },
-    { label: "Popular", icon: "trending-up" },
+  const filters: Array<{
+    key: FilterType;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }> = [
+    { key: "all", label: "All", icon: "apps" },
+    { key: "home", label: "Home Sample", icon: "home" },
+    { key: "rated", label: "Top Rated", icon: "star" },
+    { key: "popular", label: "Popular", icon: "trending-up" },
   ];
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    Animated.timing(headerAnim, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true,
+    }).start();
   }, []);
 
-  // Fetch labs from Firebase with dynamic ratings
+  // Fetch labs from Firebase
   const fetchLabs = useCallback(async () => {
     try {
       const users = await getAllUsers("Lab");
@@ -88,37 +73,42 @@ const SelectLabs = () => {
           .filter((user: User) => user.profileCompleted && user.additionalInfo)
           .map(async (user: User) => {
             const info = user.additionalInfo as LabInfo;
-            const labName = info.labName || `${user.firstname || ""} ${user.lastname || ""}`.trim() || "Lab";
-            
-            // Fetch real ratings from Firebase
+            const labName =
+              info.labName ||
+              `${user.firstname || ""} ${user.lastname || ""}`.trim() ||
+              "Lab";
+
             let rating = 0;
             let reviews = 0;
             try {
-              const ratingStats = await FeedbackComplaintService.getProviderRatingStats(user.uid);
+              const ratingStats =
+                await FeedbackComplaintService.getProviderRatingStats(user.uid);
               rating = ratingStats.averageRating || 0;
               reviews = ratingStats.totalReviews || 0;
             } catch (err) {
               console.log("No ratings for lab:", user.uid);
             }
-            
+
             return {
               id: user.uid,
               name: labName,
-              description: info.servicesOffered || "Comprehensive lab testing services",
-              image: info.profileImage ? { uri: info.profileImage } : require("@/assets/png/labcorp.png"),
+              description:
+                info.servicesOffered ||
+                "Comprehensive diagnostic & testing services",
+              image: info.profileImage ? { uri: info.profileImage } : null,
               rating,
               reviews,
               distance: info.city || "N/A",
               openTime: info.operatingHours || "8:00 AM - 8:00 PM",
-              testsAvailable: 100, // Default test count
+              testsAvailable: 100,
               accredited: !!info.licenseNumber,
               homeCollection: info.homeSampling || false,
               city: info.city || "",
               servicesOffered: info.servicesOffered || "",
             };
-          })
+          }),
       );
-      
+
       setLabs(labsData);
     } catch (error) {
       console.error("Error fetching labs:", error);
@@ -140,20 +130,21 @@ const SelectLabs = () => {
   // Filter labs
   const filteredLabs = useMemo(() => {
     return labs
-      .filter((lab) => 
-        lab.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        lab.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        lab.city.toLowerCase().includes(searchQuery.toLowerCase())
+      .filter(
+        (lab) =>
+          lab.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          lab.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          lab.city.toLowerCase().includes(searchQuery.toLowerCase()),
       )
       .filter((lab) => {
-        if (selectedFilter === "Home Sampling") return lab.homeCollection;
-        if (selectedFilter === "Rated") return lab.rating >= 4.5;
-        if (selectedFilter === "Popular") return lab.reviews > 100;
+        if (selectedFilter === "home") return lab.homeCollection;
+        if (selectedFilter === "rated") return lab.rating >= 4.0;
+        if (selectedFilter === "popular") return lab.reviews > 50;
         return true;
       })
       .sort((a, b) => {
-        if (selectedFilter === "Rated") return b.rating - a.rating;
-        if (selectedFilter === "Popular") return b.reviews - a.reviews;
+        if (selectedFilter === "rated") return b.rating - a.rating;
+        if (selectedFilter === "popular") return b.reviews - a.reviews;
         return 0;
       });
   }, [labs, searchQuery, selectedFilter]);
@@ -181,13 +172,17 @@ const SelectLabs = () => {
   };
 
   const handleViewLabProfile = (lab: LabCardData) => {
+    const imageUri =
+      lab.image && typeof lab.image === "object" && "uri" in lab.image
+        ? (lab.image as { uri: string }).uri
+        : "";
     router.push({
       pathname: "/(protected)/lab-profile",
       params: {
         id: lab.id,
         name: lab.name,
         description: lab.description,
-        image: typeof lab.image === "object" ? lab.image.uri : "",
+        image: imageUri,
         rating: lab.rating.toString(),
         reviews: lab.reviews.toString(),
         distance: lab.distance,
@@ -203,85 +198,102 @@ const SelectLabs = () => {
 
   if (loading) {
     return (
-      <View style={[styles.mainContainer, styles.loadingContainer]}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading labs...</Text>
-      </View>
+      <LoadingScreen
+        icon="flask"
+        message="Finding best labs for you..."
+        color={colors.primary}
+      />
     );
   }
 
   return (
-    <View style={styles.mainContainer}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-      
-      {/* Premium Gradient Header */}
+
+      {/* Gradient Header */}
       <LinearGradient
-        colors={[colors.primary, "#00C853"]}
+        colors={[colors.primary, "#00C853", "#00E676"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.headerGradient}
+        style={[styles.header, { paddingTop: insets.top + 10 }]}
       >
-        <View style={styles.headerContent}>
+        <Animated.View
+          style={[
+            styles.headerContent,
+            {
+              opacity: headerAnim,
+              transform: [
+                {
+                  translateY: headerAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-20, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => router.back()}
+            activeOpacity={0.7}
           >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Select Lab</Text>
-          <View style={styles.headerIcon}>
-            <Ionicons name="flask" size={22} color="rgba(255,255,255,0.9)" />
-          </View>
-        </View>
-        <Text style={styles.headerSubtitle}>Choose a lab for your tests</Text>
-      </LinearGradient>
 
-      <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
-        <Animated.View 
-          style={{ 
-            flex: 1, 
-            opacity: fadeAnim, 
-            transform: [{ translateY: slideAnim }] 
-          }}
-        >
-          {/* Search Input */}
-          <FormInput
-            LeftIcon={SearchIcon}
-            placeholder="Search for labs..."
-            containerStyle={styles.searchInput}
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Select Lab</Text>
+            <Text style={styles.headerSubtitle}>
+              Choose your preferred diagnostic center
+            </Text>
+          </View>
+
+          <View style={styles.headerIconContainer}>
+            <Ionicons name="flask" size={24} color={colors.white} />
+          </View>
+        </Animated.View>
+
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <Ionicons name="search" size={20} color={colors.gray} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search labs, tests, or locations..."
+            placeholderTextColor={colors.gray}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
-       
-      {/* Header Stats */}
-      <View style={styles.headerStats}>
-        
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery("")}>
+              <Ionicons name="close-circle" size={20} color={colors.gray} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </LinearGradient>
 
-        <StatCard
-          icon="flask"
-          value={stats.total}
-          label="Labs"
-          color={colors.primary}
-        />
-        <StatCard
-          icon="checkmark-circle"
-          value={stats.accredited}
-          label="Accredited"
-          color={colors.success}
-        />
-        <StatCard
-          icon="home"
-          value={stats.homeService}
-          label="Home Service"
-          color="#FF9800"
-        />
-      </View>
-
-      {/* Content */}
+      {/* Main Content */}
       <View style={styles.content}>
-        {/* Search Input */}
-      
+        {/* Stats Row */}
+        <View style={styles.statsRow}>
+          <StatCard
+            icon="flask"
+            value={stats.total}
+            label="Labs"
+            color={colors.primary}
+          />
+          <StatCard
+            icon="shield-checkmark"
+            value={stats.accredited}
+            label="Verified"
+            color="#4CAF50"
+          />
+          <StatCard
+            icon="home"
+            value={stats.homeService}
+            label="Home Visit"
+            color="#FF9800"
+          />
+        </View>
 
         {/* Filter Chips */}
         <ScrollView
@@ -289,86 +301,106 @@ const SelectLabs = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filtersContainer}
         >
-          {filterOptions.map((filter) => (
+          {filters.map((filter) => (
             <FilterChip
-              key={filter.label}
+              key={filter.key}
               label={filter.label}
               icon={filter.icon}
-              isActive={selectedFilter === filter.label}
-              onPress={() => setSelectedFilter(filter.label)}
-              containerStyle={{ paddingVertical: 6 }}
+              isActive={selectedFilter === filter.key}
+              onPress={() => setSelectedFilter(filter.key)}
             />
           ))}
         </ScrollView>
-      
 
-        {/* Results Count */}
+        {/* Results Header */}
         <View style={styles.resultsHeader}>
-          <Text style={styles.resultsText}>
-            {filteredLabs.length} {filteredLabs.length === 1 ? "Lab" : "Labs"} Found
+          <Text style={styles.resultsCount}>
+            {filteredLabs.length} {filteredLabs.length === 1 ? "Lab" : "Labs"}{" "}
+            Available
           </Text>
           {selectedLab && (
-            <View style={styles.selectedBadgeSmall}>
-              <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-              <Text style={styles.selectedText}>1 Selected</Text>
+            <View style={styles.selectedIndicator}>
+              <Ionicons
+                name="checkmark-circle"
+                size={16}
+                color={colors.primary}
+              />
+              <Text style={styles.selectedIndicatorText}>1 Selected</Text>
             </View>
           )}
         </View>
 
-        {/* Labs Grid */}
+        {/* Labs List */}
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={styles.labsList}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
           }
         >
           {filteredLabs.length > 0 ? (
-            <View style={styles.labsGrid}>
-              {filteredLabs.map((lab) => (
-                <LabCard
-                  key={lab.id}
-                  name={lab.name}
-                  description={lab.description}
-                  image={lab.image}
-                  rating={parseFloat(lab.rating.toFixed(1))}
-                  review={`${lab.reviews}+`}
-                  distance={lab.distance}
-                  openTime={lab.openTime}
-                  testsAvailable={lab.testsAvailable}
-                  accredited={lab.accredited}
-                  homeCollection={lab.homeCollection}
-                  isSelected={selectedLab === lab.id}
-                  onPress={() => setSelectedLab(lab.id)}
-                  onViewProfile={() => handleViewLabProfile(lab)}
-                />
-              ))}
-            </View>
+            filteredLabs.map((lab, index) => (
+              <LabCard
+                key={lab.id}
+                lab={lab}
+                index={index}
+                isSelected={selectedLab === lab.id}
+                onSelect={() => setSelectedLab(lab.id)}
+                onViewProfile={() => handleViewLabProfile(lab)}
+              />
+            ))
           ) : (
             <View style={styles.emptyState}>
-              <Ionicons name="flask" size={64} color={colors.gray} />
+              <View style={styles.emptyIconContainer}>
+                <Ionicons name="flask-outline" size={64} color={colors.gray} />
+              </View>
               <Text style={styles.emptyTitle}>No Labs Found</Text>
               <Text style={styles.emptyText}>
-                {labs.length === 0 
-                  ? "No labs are registered yet" 
+                {labs.length === 0
+                  ? "No labs are registered yet"
                   : "Try adjusting your search or filters"}
               </Text>
             </View>
           )}
-            </ScrollView>
-          </View>
+        </ScrollView>
+      </View>
 
-          {/* Bottom Continue Button */}
-          <View style={styles.bottomContainer}>
-            <AppButton
-              title="Continue"
-              onPress={handleContinue}
-              disabled={!selectedLab}
-              containerStyle={!selectedLab ? styles.disabledButton : undefined}
-            />
-          </View>
-        </Animated.View>
-      </SafeAreaView>
+      {/* Bottom CTA */}
+      <View
+        style={[styles.bottomContainer, { paddingBottom: insets.bottom + 16 }]}
+      >
+        <View style={styles.bottomContent}>
+          {selectedLab && (
+            <View style={styles.selectedLabInfo}>
+              <Ionicons name="flask" size={18} color={colors.primary} />
+              <Text style={styles.selectedLabText} numberOfLines={1}>
+                {labs.find((l) => l.id === selectedLab)?.name}
+              </Text>
+            </View>
+          )}
+          <AppButton
+            title="Continue to Services"
+            onPress={handleContinue}
+            disabled={!selectedLab}
+            containerStyle={[
+              styles.continueButton,
+              !selectedLab && styles.continueButtonDisabled,
+            ]}
+            textStyle={[
+              styles.continueButtonText,
+              !selectedLab && styles.continueButtonTextDisabled,
+            ]}
+            gradientColors={
+              selectedLab ? [colors.primary, "#00D68F"] : undefined
+            }
+          />
+        </View>
+      </View>
     </View>
   );
 };
@@ -376,134 +408,129 @@ const SelectLabs = () => {
 export default SelectLabs;
 
 const styles = StyleSheet.create({
-  mainContainer: {
+  container: {
     flex: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: "#F5F7FA",
   },
-  headerGradient: {
-    paddingTop: 50,
-    paddingBottom: 30,
+  header: {
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
   headerContent: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 20,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.2)",
     justifyContent: "center",
     alignItems: "center",
+  },
+  headerTitleContainer: {
+    flex: 1,
+    marginLeft: 16,
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 20,
+    fontSize: 24,
     fontFamily: Fonts.bold,
     color: colors.white,
-    textAlign: "center",
-    marginRight: 40,
   },
-  headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  headerSubtitle: {
+    fontSize: 13,
+    fontFamily: Fonts.regular,
+    color: "rgba(255,255,255,0.85)",
+    marginTop: 2,
+  },
+  headerIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
-  headerSubtitle: {
-    fontSize: 14,
-    fontFamily: Fonts.regular,
-    color: "rgba(255,255,255,0.9)",
-    textAlign: "center",
-  },
-  contentContainer: {
-    flex: 1,
-    backgroundColor: "#F8F9FA",
-    marginTop: -20,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 20,
-    paddingHorizontal: sizes.paddingHorizontal,
-  },
-  loadingContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    fontFamily: Fonts.medium,
-    color: colors.gray,
-  },
-  headerStats: {
+  searchContainer: {
     flexDirection: "row",
-    paddingTop: 16,
-    paddingBottom: 12,
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 52,
     gap: 12,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: Fonts.regular,
+    color: colors.black,
   },
   content: {
     flex: 1,
-    
+    paddingHorizontal: sizes.paddingHorizontal,
   },
-  searchInput: {
+  statsRow: {
+    flexDirection: "row",
     marginTop: 16,
-    marginBottom: 16,
+    gap: 10,
   },
   filtersContainer: {
-    paddingVertical: 8,
-    gap: 8,
-    marginBottom: 30,
+    paddingVertical: 12,
   },
   resultsHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 12,
-    // paddingHorizontal: sizes.paddingHorizontal,
+    marginBottom: 12,
   },
-  resultsText: {
-    fontSize: 14,
+  resultsCount: {
+    fontSize: 15,
     fontFamily: Fonts.semiBold,
     color: colors.black,
   },
-  selectedBadgeSmall: {
+  selectedIndicator: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.primary + "15",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    gap: 6,
   },
-  selectedText: {
+  selectedIndicatorText: {
     fontSize: 12,
     fontFamily: Fonts.semiBold,
     color: colors.primary,
   },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  labsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
+  labsList: {
+    paddingBottom: 120,
   },
   emptyState: {
     alignItems: "center",
-    justifyContent: "center",
     paddingVertical: 60,
   },
+  emptyIconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: "#F0F0F0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 20,
+  },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: Fonts.bold,
     color: colors.black,
-    marginTop: 16,
     marginBottom: 8,
   },
   emptyText: {
@@ -513,16 +540,52 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   bottomContainer: {
-    paddingHorizontal: sizes.paddingHorizontal,
-    paddingVertical: 16,
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: "#F0F0F0",
+    paddingTop: 16,
+    paddingHorizontal: sizes.paddingHorizontal,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 12,
+  },
+  bottomContent: {
+    gap: 12,
+  },
+  selectedLabInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.primary + "10",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    gap: 10,
+  },
+  selectedLabText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    color: colors.primary,
   },
   continueButton: {
-    width: "100%",
+    borderRadius: 16,
+    paddingVertical: 16,
   },
-  disabledButton: {
-    opacity: 0.5,
+  continueButtonDisabled: {
+    backgroundColor: "#E0E0E0",
+    opacity: 1,
+  },
+  continueButtonText: {
+    fontSize: 16,
+    fontFamily: Fonts.bold,
+  },
+  continueButtonTextDisabled: {
+    color: "#999",
   },
 });

@@ -2,13 +2,13 @@ import { colors } from "@/constant/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import {
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextStyle,
-  TouchableOpacity,
-  View,
-  ViewStyle,
+    StyleProp,
+    StyleSheet,
+    Text,
+    TextStyle,
+    TouchableOpacity,
+    View,
+    ViewStyle,
 } from "react-native";
 type Props = {
   title?: string | React.ReactNode;
@@ -63,8 +63,12 @@ const AppButton = ({
       <View style={styles.contentContainer}>
         {children}
         {title ? (
-          typeof title === 'string' ? (
-            <Text style={[styles.buttonTextStyle, styles.buttonText, textStyle]}>{title}</Text>
+          typeof title === "string" ? (
+            <Text
+              style={[styles.buttonTextStyle, styles.buttonText, textStyle]}
+            >
+              {title}
+            </Text>
           ) : (
             title
           )
@@ -77,9 +81,10 @@ const AppButton = ({
 export default AppButton;
 const styles = StyleSheet.create({
   buttonStyle: {
-    paddingVertical: 12,
-    borderRadius:12,
+    paddingVertical: 14,
+    borderRadius: 14,
     backgroundColor: colors.primary,
+    overflow: "hidden",
   },
   contentContainer: {
     flexDirection: "row",
