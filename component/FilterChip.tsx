@@ -28,7 +28,7 @@ const FilterChip: React.FC<FilterChipProps> = ({
         styles.chip,
         { borderColor: chipColor },
         isActive && { backgroundColor: chipColor, borderColor: chipColor },
-        containerStyle
+        containerStyle,
       ]}
       onPress={onPress}
       activeOpacity={0.7}
@@ -41,7 +41,13 @@ const FilterChip: React.FC<FilterChipProps> = ({
           style={styles.icon}
         />
       )}
-      <Text style={[styles.chipText, { color: chipColor }, isActive && styles.chipTextActive]}>
+      <Text
+        style={[
+          styles.chipText,
+          { color: chipColor },
+          isActive && styles.chipTextActive,
+        ]}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -55,18 +61,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1.5,
     marginRight: 10,
-    height: 40,
+    minHeight: 42,
+    minWidth: 80,
   },
   icon: {
-    marginRight: 6,
+    marginRight: 8,
   },
   chipText: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: Fonts.semiBold,
     textAlign: "center",
   },
@@ -74,4 +82,3 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 });
-

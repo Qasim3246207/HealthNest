@@ -19,12 +19,11 @@ import {
     StyleSheet,
     Text,
     TouchableOpacity,
-    View
+    View,
 } from "react-native";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
-
 
 const bookingSchema = Yup.object().shape({
   fullName: Yup.string()
@@ -40,8 +39,10 @@ const bookingSchema = Yup.object().shape({
     .min(1, "Age must be greater than 0")
     .max(120, "Invalid age")
     .required("Age is required"),
-  referringDoctor: Yup.string()
-    .min(2, "Doctor name must be at least 2 characters"),
+  referringDoctor: Yup.string().min(
+    2,
+    "Doctor name must be at least 2 characters",
+  ),
   preferredDate: Yup.string().required("Preferred date is required"),
   preferredTime: Yup.string().required("Preferred time is required"),
   notes: Yup.string(),
@@ -57,7 +58,7 @@ const homeSamplingSchema = bookingSchema.concat(
     zipCode: Yup.string()
       .matches(/^[0-9]{5,6}$/, "Invalid zip code")
       .required("Zip code is required"),
-  })
+  }),
 );
 
 const LabBookingForm = () => {
@@ -65,15 +66,21 @@ const LabBookingForm = () => {
   const params = useLocalSearchParams();
   const { labName, selectedServices } = params;
 
-  const services = selectedServices ? JSON.parse(selectedServices as string) : [];
-  const [selectedTestType, setSelectedTestType] = useState<"Home" | "Lab">("Lab");
+  const services = selectedServices
+    ? JSON.parse(selectedServices as string)
+    : [];
+  const [selectedTestType, setSelectedTestType] = useState<"Home" | "Lab">(
+    "Lab",
+  );
   const [isDatePickerVisible, setDatePickerVisible] = useState(false);
   const [isTimePickerVisible, setTimePickerVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<Date | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
+    string | null
+  >(null);
   const [isLocationLoading, setIsLocationLoading] = useState(false);
 
   // Animation refs
@@ -96,10 +103,11 @@ const LabBookingForm = () => {
   }, []);
 
   // Calculate total amount
-  const totalAmount = services.reduce(
-    (sum: number, s: any) => sum + parseInt(s.price.replace("$", "")),
-    0
-  ) + (selectedTestType === "Home" ? 15 : 0);
+  const totalAmount =
+    services.reduce(
+      (sum: number, s: any) => sum + parseInt(s.price.replace(/[^0-9]/g, "")),
+      0,
+    ) + (selectedTestType === "Home" ? 500 : 0);
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString("en-US", {
@@ -143,7 +151,8 @@ const LabBookingForm = () => {
       preferredTime: "",
       notes: "",
     },
-    validationSchema: selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
+    validationSchema:
+      selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
     onSubmit: () => {
       // Show payment method modal instead of directly confirming
       setShowPaymentModal(true);
@@ -156,14 +165,18 @@ const LabBookingForm = () => {
       setIsLocationLoading(true);
 
       // Check existing permission first
-      const { status: existingStatus } = await ExpoLocation.getForegroundPermissionsAsync();
-      
+      const { status: existingStatus } =
+        await ExpoLocation.getForegroundPermissionsAsync();
+
       if (existingStatus !== "granted") {
         // Request permission
-        const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
+        const { status } =
+          await ExpoLocation.requestForegroundPermissionsAsync();
         if (status !== "granted") {
           setIsLocationLoading(false);
-          alert("Location permission is required for home sampling. Please enable it in settings.");
+          alert(
+            "Location permission is required for home sampling. Please enable it in settings.",
+          );
           return;
         }
       }
@@ -220,16 +233,21 @@ const LabBookingForm = () => {
       formik.values.preferredTime !== "";
 
     if (selectedTestType === "Home") {
-      return baseFieldsFilled &&
+      return (
+        baseFieldsFilled &&
         formik.values.address.length >= 10 &&
         formik.values.city !== "" &&
-        formik.values.zipCode.length >= 5;
+        formik.values.zipCode.length >= 5
+      );
     }
 
     return baseFieldsFilled;
   };
 
-  const handlePaymentConfirm = (paymentMethod: string, paymentDetails?: any) => {
+  const handlePaymentConfirm = (
+    paymentMethod: string,
+    paymentDetails?: any,
+  ) => {
     setSelectedPaymentMethod(paymentMethod);
     setShowPaymentModal(false);
     // Show success modal after payment method selection
@@ -274,7 +292,7 @@ const LabBookingForm = () => {
           style={{
             flex: 1,
             opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
+            transform: [{ translateY: slideAnim }],
           }}
         >
           <ScrollView
@@ -296,13 +314,13 @@ const LabBookingForm = () => {
                 {selectedTestType === "Home" && (
                   <View style={styles.serviceItem}>
                     <Text style={styles.serviceName}>Home Collection Fee</Text>
-                    <Text style={styles.servicePrice}>$15</Text>
+                    <Text style={styles.servicePrice}>Rs. 500</Text>
                   </View>
                 )}
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>Total Amount:</Text>
                   <Text style={styles.totalAmount}>
-                    ${totalAmount}
+                    Rs. {totalAmount.toLocaleString()}
                   </Text>
                 </View>
               </View>
@@ -347,7 +365,9 @@ const LabBookingForm = () => {
                   >
                     Home Collection
                   </Text>
-                  <Text style={styles.testTypeDesc}>We come to you (+$15)</Text>
+                  <Text style={styles.testTypeDesc}>
+                    We come to you (+Rs. 500)
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -360,7 +380,9 @@ const LabBookingForm = () => {
                 value={formik.values.fullName}
                 onChangeText={formik.handleChange("fullName")}
                 onBlur={formik.handleBlur("fullName")}
-                error={formik.touched.fullName ? formik.errors.fullName : undefined}
+                error={
+                  formik.touched.fullName ? formik.errors.fullName : undefined
+                }
               />
               <FormInput
                 placeholder="Email Address"
@@ -393,13 +415,19 @@ const LabBookingForm = () => {
 
             {/* Referring Doctor */}
             <View style={{ ...styles.section, gap: 8 }}>
-              <Text style={appStyles.sectionTitle}>Referring Doctor (Optional)</Text>
+              <Text style={appStyles.sectionTitle}>
+                Referring Doctor (Optional)
+              </Text>
               <FormInput
                 placeholder="Enter doctor's name who referred you"
                 value={formik.values.referringDoctor}
                 onChangeText={formik.handleChange("referringDoctor")}
                 onBlur={formik.handleBlur("referringDoctor")}
-                error={formik.touched.referringDoctor ? formik.errors.referringDoctor : undefined}
+                error={
+                  formik.touched.referringDoctor
+                    ? formik.errors.referringDoctor
+                    : undefined
+                }
               />
             </View>
 
@@ -408,7 +436,7 @@ const LabBookingForm = () => {
               <View style={styles.section}>
                 <View style={styles.addressHeader}>
                   <Text style={appStyles.sectionTitle}>Home Address</Text>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.locationButton}
                     onPress={handleGetCurrentLocation}
                     disabled={isLocationLoading}
@@ -417,8 +445,14 @@ const LabBookingForm = () => {
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
                       <>
-                        <Ionicons name="location" size={16} color={colors.primary} />
-                        <Text style={styles.locationButtonText}>Use Current Location</Text>
+                        <Ionicons
+                          name="location"
+                          size={16}
+                          color={colors.primary}
+                        />
+                        <Text style={styles.locationButtonText}>
+                          Use Current Location
+                        </Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -428,7 +462,9 @@ const LabBookingForm = () => {
                   value={formik.values.address}
                   onChangeText={formik.handleChange("address")}
                   onBlur={formik.handleBlur("address")}
-                  error={formik.touched.address ? formik.errors.address : undefined}
+                  error={
+                    formik.touched.address ? formik.errors.address : undefined
+                  }
                   multiline
                 />
                 <View style={styles.row}>
@@ -445,7 +481,9 @@ const LabBookingForm = () => {
                     value={formik.values.zipCode}
                     onChangeText={formik.handleChange("zipCode")}
                     onBlur={formik.handleBlur("zipCode")}
-                    error={formik.touched.zipCode ? formik.errors.zipCode : undefined}
+                    error={
+                      formik.touched.zipCode ? formik.errors.zipCode : undefined
+                    }
                     keyboardType="number-pad"
                     containerStyle={styles.halfInput}
                     maxLength={6}
@@ -463,7 +501,11 @@ const LabBookingForm = () => {
                   value={formik.values.preferredDate}
                   editable={false}
                   pointerEvents="none"
-                  error={formik.touched.preferredDate ? formik.errors.preferredDate : undefined}
+                  error={
+                    formik.touched.preferredDate
+                      ? formik.errors.preferredDate
+                      : undefined
+                  }
                   RightIcon={CalendarIcon}
                 />
               </TouchableOpacity>
@@ -473,17 +515,21 @@ const LabBookingForm = () => {
                   value={formik.values.preferredTime}
                   editable={false}
                   pointerEvents="none"
-                  error={formik.touched.preferredTime ? formik.errors.preferredTime : undefined}
+                  error={
+                    formik.touched.preferredTime
+                      ? formik.errors.preferredTime
+                      : undefined
+                  }
                   RightIcon={ClockIcon}
                 />
               </TouchableOpacity>
-
-
             </View>
 
             {/* Additional Notes */}
             <View style={styles.section}>
-              <Text style={appStyles.sectionTitle}>Additional Notes (Optional)</Text>
+              <Text style={appStyles.sectionTitle}>
+                Additional Notes (Optional)
+              </Text>
               <FormInput
                 placeholder="Any special instructions or medical conditions..."
                 value={formik.values.notes}
@@ -544,7 +590,7 @@ const LabBookingForm = () => {
             visible={showPaymentModal}
             onClose={() => setShowPaymentModal(false)}
             onConfirm={handlePaymentConfirm}
-            totalAmount={`$${totalAmount}`}
+            totalAmount={`Rs. ${totalAmount.toLocaleString()}`}
           />
 
           {/* Success Confirmation Modal */}
@@ -718,6 +764,7 @@ const styles = StyleSheet.create({
   },
   halfInput: {
     flex: 1,
+    minWidth: 100,
   },
   addressHeader: {
     flexDirection: "row",

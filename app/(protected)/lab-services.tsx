@@ -30,7 +30,7 @@ const servicesData: LabService[] = [
     id: 1,
     name: "Complete Blood Count (CBC)",
     description: "Measures different components of blood",
-    price: "$35",
+    price: "Rs. 1500",
     duration: "24 hours",
     category: "Blood Test",
     popular: true,
@@ -39,7 +39,7 @@ const servicesData: LabService[] = [
     id: 2,
     name: "Lipid Panel",
     description: "Cholesterol and triglycerides test",
-    price: "$45",
+    price: "Rs. 2000",
     duration: "24 hours",
     category: "Blood Test",
     popular: true,
@@ -48,7 +48,7 @@ const servicesData: LabService[] = [
     id: 3,
     name: "Thyroid Function Test",
     description: "TSH, T3, T4 levels test",
-    price: "$55",
+    price: "Rs. 2500",
     duration: "48 hours",
     category: "Hormone Test",
   },
@@ -56,7 +56,7 @@ const servicesData: LabService[] = [
     id: 4,
     name: "Diabetes Screening",
     description: "Fasting glucose and HbA1c test",
-    price: "$40",
+    price: "Rs. 1800",
     duration: "24 hours",
     category: "Blood Test",
     popular: true,
@@ -65,7 +65,7 @@ const servicesData: LabService[] = [
     id: 5,
     name: "Liver Function Test",
     description: "AST, ALT, ALP, bilirubin levels",
-    price: "$50",
+    price: "Rs. 2200",
     duration: "48 hours",
     category: "Blood Test",
   },
@@ -73,7 +73,7 @@ const servicesData: LabService[] = [
     id: 6,
     name: "Kidney Function Test",
     description: "Creatinine, BUN, eGFR test",
-    price: "$48",
+    price: "Rs. 2100",
     duration: "48 hours",
     category: "Blood Test",
   },
@@ -81,7 +81,7 @@ const servicesData: LabService[] = [
     id: 7,
     name: "Vitamin D Test",
     description: "25-hydroxyvitamin D levels",
-    price: "$60",
+    price: "Rs. 2800",
     duration: "3-5 days",
     category: "Vitamin Test",
   },
@@ -89,7 +89,7 @@ const servicesData: LabService[] = [
     id: 8,
     name: "Iron Studies",
     description: "Serum iron, ferritin, TIBC test",
-    price: "$52",
+    price: "Rs. 2400",
     duration: "48 hours",
     category: "Blood Test",
   },
@@ -97,7 +97,7 @@ const servicesData: LabService[] = [
     id: 9,
     name: "Urine Analysis",
     description: "Complete urinalysis test",
-    price: "$25",
+    price: "Rs. 800",
     duration: "12 hours",
     category: "Urine Test",
   },
@@ -105,7 +105,7 @@ const servicesData: LabService[] = [
     id: 10,
     name: "COVID-19 PCR Test",
     description: "RT-PCR test for COVID-19",
-    price: "$75",
+    price: "Rs. 3500",
     duration: "6-12 hours",
     category: "Infectious Disease",
     popular: true,
@@ -139,7 +139,10 @@ const LabServices = () => {
     ]).start();
   }, []);
 
-  const categories = ["All", ...Array.from(new Set(servicesData.map((s) => s.category)))];
+  const categories = [
+    "All",
+    ...Array.from(new Set(servicesData.map((s) => s.category))),
+  ];
 
   const filteredServices =
     selectedCategory === "All"
@@ -150,12 +153,14 @@ const LabServices = () => {
     setSelectedServices((prev) =>
       prev.includes(serviceId)
         ? prev.filter((id) => id !== serviceId)
-        : [...prev, serviceId]
+        : [...prev, serviceId],
     );
   };
 
   const handleContinue = () => {
-    const services = servicesData.filter((s) => selectedServices.includes(s.id));
+    const services = servicesData.filter((s) =>
+      selectedServices.includes(s.id),
+    );
     router.push({
       pathname: "/(protected)/lab-booking-form",
       params: {
@@ -169,13 +174,13 @@ const LabServices = () => {
   const calculateTotal = () => {
     return servicesData
       .filter((s) => selectedServices.includes(s.id))
-      .reduce((sum, s) => sum + parseInt(s.price.replace("$", "")), 0);
+      .reduce((sum, s) => sum + parseInt(s.price.replace(/[^0-9]/g, "")), 0);
   };
 
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-      
+
       {/* Premium Gradient Header */}
       <LinearGradient
         colors={[colors.primary, "#00C853"]}
@@ -201,109 +206,116 @@ const LabServices = () => {
       </LinearGradient>
 
       <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
-        <Animated.View 
-          style={{ 
-            flex: 1, 
-            opacity: fadeAnim, 
-            transform: [{ translateY: slideAnim }] 
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
           }}
         >
-
-      {/* Category Filter */}
-      <View style={styles.categoryContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {categories.map((category) => (
-            <TouchableOpacity
-              key={category}
-              onPress={() => setSelectedCategory(category)}
-              style={[
-                styles.categoryChip,
-                selectedCategory === category && styles.categoryChipActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedCategory === category && styles.categoryTextActive,
-                ]}
-              >
-                {category}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      {/* Services List */}
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {filteredServices.map((service) => (
-          <TouchableOpacity
-            key={service.id}
-            activeOpacity={0.8}
-            onPress={() => toggleService(service.id)}
-            style={[
-              styles.serviceCard,
-              selectedServices.includes(service.id) && styles.serviceCardSelected,
-            ]}
-          >
-            <View style={styles.serviceHeader}>
-              <View style={styles.serviceInfo}>
-                <View style={styles.serviceTitleRow}>
-                  <Text style={appStyles.cardTitle}>{service.name}</Text>
-                  {service.popular && (
-                    <View style={styles.popularBadge}>
-                      <Text style={styles.popularText}>Popular</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={appStyles.bodyText}>{service.description}</Text>
-                
-                <View style={styles.serviceMeta}>
-                  <View style={styles.metaItem}>
-                    <Text style={styles.metaLabel}>Duration:</Text>
-                    <Text style={styles.metaValue}>{service.duration}</Text>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Text style={styles.metaLabel}>Category:</Text>
-                    <Text style={styles.metaValue}>{service.category}</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.servicePricing}>
-                <Text style={styles.servicePrice}>{service.price}</Text>
-                <View
+          {/* Category Filter */}
+          <View style={styles.categoryContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {categories.map((category) => (
+                <TouchableOpacity
+                  key={category}
+                  onPress={() => setSelectedCategory(category)}
                   style={[
-                    styles.checkbox,
-                    selectedServices.includes(service.id) && styles.checkboxSelected,
+                    styles.categoryChip,
+                    selectedCategory === category && styles.categoryChipActive,
                   ]}
                 >
-                  {selectedServices.includes(service.id) && (
-                    <Text style={styles.checkmark}>✓</Text>
-                  )}
-                </View>
-              </View>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      {/* Bottom Summary */}
-      {selectedServices.length > 0 && (
-          <View style={styles.bottomContainer}>
-            <View style={styles.summaryRow}>
-              <Text style={appStyles.bodyText}>
-                {selectedServices.length} test{selectedServices.length > 1 ? "s" : ""} selected
-              </Text>
-              <Text style={styles.totalPrice}>Total: ${calculateTotal()}</Text>
-            </View>
-            <AppButton title="Continue to Booking" onPress={handleContinue} />
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      selectedCategory === category &&
+                        styles.categoryTextActive,
+                    ]}
+                  >
+                    {category}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
-        )}
+
+          {/* Services List */}
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {filteredServices.map((service) => (
+              <TouchableOpacity
+                key={service.id}
+                activeOpacity={0.8}
+                onPress={() => toggleService(service.id)}
+                style={[
+                  styles.serviceCard,
+                  selectedServices.includes(service.id) &&
+                    styles.serviceCardSelected,
+                ]}
+              >
+                <View style={styles.serviceHeader}>
+                  <View style={styles.serviceInfo}>
+                    <View style={styles.serviceTitleRow}>
+                      <Text style={appStyles.cardTitle}>{service.name}</Text>
+                      {service.popular && (
+                        <View style={styles.popularBadge}>
+                          <Text style={styles.popularText}>Popular</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={appStyles.bodyText}>
+                      {service.description}
+                    </Text>
+
+                    <View style={styles.serviceMeta}>
+                      <View style={styles.metaItem}>
+                        <Text style={styles.metaLabel}>Duration:</Text>
+                        <Text style={styles.metaValue}>{service.duration}</Text>
+                      </View>
+                      <View style={styles.metaItem}>
+                        <Text style={styles.metaLabel}>Category:</Text>
+                        <Text style={styles.metaValue}>{service.category}</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.servicePricing}>
+                    <Text style={styles.servicePrice}>{service.price}</Text>
+                    <View
+                      style={[
+                        styles.checkbox,
+                        selectedServices.includes(service.id) &&
+                          styles.checkboxSelected,
+                      ]}
+                    >
+                      {selectedServices.includes(service.id) && (
+                        <Text style={styles.checkmark}>✓</Text>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* Bottom Summary */}
+          {selectedServices.length > 0 && (
+            <View style={styles.bottomContainer}>
+              <View style={styles.summaryRow}>
+                <Text style={appStyles.bodyText}>
+                  {selectedServices.length} test
+                  {selectedServices.length > 1 ? "s" : ""} selected
+                </Text>
+                <Text style={styles.totalPrice}>
+                  Total: Rs. {calculateTotal().toLocaleString()}
+                </Text>
+              </View>
+              <AppButton title="Continue to Booking" onPress={handleContinue} />
+            </View>
+          )}
         </Animated.View>
       </SafeAreaView>
     </View>
