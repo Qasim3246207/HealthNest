@@ -8,11 +8,21 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Dimensions, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+    Animated,
+    Dimensions,
+    Image,
+    Platform,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
-
 
 const Profile = () => {
   const router = useRouter();
@@ -44,7 +54,8 @@ const Profile = () => {
     const additionalInfo = user?.additionalInfo as PatientInfo | undefined;
     const firstName = user?.firstname || "";
     const lastName = user?.lastname || "";
-    const fullName = `${firstName} ${lastName}`.trim() || user?.email?.split("@")[0] || "User";
+    const fullName =
+      `${firstName} ${lastName}`.trim() || user?.email?.split("@")[0] || "User";
     const profileImage = additionalInfo?.profileImage || null;
     const role = user?.role?.toUpperCase() || "PATIENT";
     const email = user?.email || "user@healthnest.com";
@@ -80,9 +91,10 @@ const Profile = () => {
       });
     } catch (error: any) {
       toast.show({
-        type: error.type || 'error',
-        text1: error.text1 || 'Logout Failed',
-        text2: error.text2 || error.message || "Logout failed. Please try again.",
+        type: error.type || "error",
+        text1: error.text1 || "Logout Failed",
+        text2:
+          error.text2 || error.message || "Logout failed. Please try again.",
       });
     }
   };
@@ -113,11 +125,15 @@ const Profile = () => {
             <Text style={styles.headerEmail}>{userInfo.email}</Text>
             <View style={styles.headerBadgesRow}>
               <View style={styles.headerBadge}>
-                <Text style={styles.headerBadgeText}>{userInfo.role === "USER" ? "PATIENT" : userInfo.role}</Text>
+                <Text style={styles.headerBadgeText}>
+                  {userInfo.role === "USER" ? "PATIENT" : userInfo.role}
+                </Text>
               </View>
               {userInfo.bloodGroup && (
                 <View style={[styles.headerBadge, styles.headerBadgeSecondary]}>
-                  <Text style={styles.headerBadgeText}>{userInfo.bloodGroup}</Text>
+                  <Text style={styles.headerBadgeText}>
+                    {userInfo.bloodGroup}
+                  </Text>
                 </View>
               )}
             </View>
@@ -132,71 +148,135 @@ const Profile = () => {
         >
           {/* Quick Info Section */}
           {(userInfo.address || userInfo.city) && (
-            <Animated.View style={[styles.quickInfoCard, {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }]
-            }]}>
+            <Animated.View
+              style={[
+                styles.quickInfoCard,
+                {
+                  opacity: fadeAnim,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
+            >
               <View style={styles.quickInfoItem}>
                 <View style={styles.quickInfoIconContainer}>
                   <Ionicons name="location" size={18} color={colors.primary} />
                 </View>
                 <Text style={styles.quickInfoText} numberOfLines={2}>
-                  {userInfo.address}{userInfo.city ? `, ${userInfo.city}` : ""}
+                  {userInfo.address}
+                  {userInfo.city ? `, ${userInfo.city}` : ""}
                 </Text>
               </View>
             </Animated.View>
           )}
 
           {/* Account Settings Section */}
-          <Animated.View style={[styles.section, {
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
-          }]}>
+          <Animated.View
+            style={[
+              styles.section,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
             <Text style={styles.sectionTitle}>Account Settings</Text>
             <View style={styles.sectionContent}>
               <ProfileOptions
-                leftIcon={<Ionicons name="person-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="person-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Edit Profile"
                 description="Update information"
                 onPress={() => router.push("/(protected)/edit-profile")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="document-text-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="document-text-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Additional Info"
                 description="View or update extra profile details"
                 onPress={() => router.push("/(protected)/additional-info")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="lock-closed-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Change Password"
                 description="Update your account password"
                 onPress={() => router.push("/(protected)/change-password")}
+              />
+              <ProfileOptions
+                leftIcon={
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
+                title="Identity Verification"
+                description="Verify your identity with CNIC"
+                onPress={() => router.push("/(protected)/verification")}
                 showBorder={false}
               />
             </View>
           </Animated.View>
 
           {/* Preferences Section */}
-          <Animated.View style={[styles.section, {
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
-          }]}>
+          <Animated.View
+            style={[
+              styles.section,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
             <Text style={styles.sectionTitle}>Preferences</Text>
             <View style={styles.sectionContent}>
               <ProfileOptions
-                leftIcon={<Ionicons name="chatbubbles-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="chatbubbles-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="AI Assistant"
                 description="Chat with AI health assistant"
                 onPress={() => router.push("/(protected)/general-chat")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="notifications-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="notifications-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Notifications"
                 description="Manage notification preferences"
                 onPress={() => router.push("/(protected)/notifications")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Privacy & Security"
                 description="Control your privacy settings"
                 onPress={() => router.push("/(protected)/privacy")}
@@ -206,26 +286,49 @@ const Profile = () => {
           </Animated.View>
 
           {/* Support Section */}
-          <Animated.View style={[styles.section, {
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
-          }]}>
+          <Animated.View
+            style={[
+              styles.section,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
             <Text style={styles.sectionTitle}>Feedback & Support</Text>
             <View style={styles.sectionContent}>
               <ProfileOptions
-                leftIcon={<Ionicons name="star-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="star-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Rate & Feedback"
                 description="Share your experience"
                 onPress={() => router.push("/(protected)/feedback")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="chatbox-ellipses-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="chatbox-ellipses-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="Complain to Admin"
                 description="Report issues or concerns"
                 onPress={() => router.push("/(protected)/complain")}
               />
               <ProfileOptions
-                leftIcon={<Ionicons name="document-text-outline" size={22} color={colors.primary} />}
+                leftIcon={
+                  <Ionicons
+                    name="document-text-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                }
                 title="My Complaints"
                 description="View your complaint status"
                 onPress={() => router.push("/(protected)/my-complaints")}
@@ -236,7 +339,11 @@ const Profile = () => {
 
           {/* Logout Button */}
           <Animated.View style={{ opacity: fadeAnim }}>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+              activeOpacity={0.8}
+            >
               <LinearGradient
                 colors={[colors.danger, "#FF6B6B"]}
                 start={{ x: 0, y: 0 }}
@@ -276,7 +383,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   headerSafeArea: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0,
   },
   profileHeader: {
     alignItems: "center",
