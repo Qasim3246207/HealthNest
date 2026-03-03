@@ -1,14 +1,19 @@
+import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts } from "@/constant/theme";
-import FeedbackComplaintService, { Feedback } from "@/services/FeedbackComplaintService";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import AppointmentService from "@/services/AppointmentService";
+import FeedbackComplaintService, {
+    Feedback,
+} from "@/services/FeedbackComplaintService";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 
 interface ProviderReviewsProps {
@@ -42,20 +47,24 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
   maxReviews = 3,
 }) => {
   const router = useRouter();
+  const toast = useToast();
+  const { user } = useAuthContext();
   const [stats, setStats] = useState<RatingStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [checkingEligibility, setCheckingEligibility] = useState(false);
 
   // Reload stats when screen comes into focus
   useFocusEffect(
     useCallback(() => {
       loadStats();
-    }, [providerId])
+    }, [providerId]),
   );
 
   const loadStats = async () => {
     try {
       setLoading(true);
-      const ratingStats = await FeedbackComplaintService.getProviderRatingStats(providerId);
+      const ratingStats =
+        await FeedbackComplaintService.getProviderRatingStats(providerId);
       setStats(ratingStats);
     } catch (error) {
       console.error("Error loading rating stats:", error);
@@ -64,15 +73,45 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
     }
   };
 
-  const handleWriteReview = () => {
-    router.push({
-      pathname: "/(protected)/feedback",
-      params: {
-        type: providerType,
-        targetId: providerId,
-        targetName: providerName,
-      },
-    });
+  const handleWriteReview = async () => {
+    if (!user) {
+      toast.error("Please login to write a review");
+      return;
+    }
+
+    setCheckingEligibility(true);
+    try {
+      const hasCompleted =
+        await AppointmentService.checkUserHasCompletedAppointment(
+          user.uid,
+          providerId,
+          providerType === "lab" ? "nurse" : providerType,
+        );
+
+      if (!hasCompleted) {
+        toast.show({
+          type: "error",
+          text1: "Review Not Available",
+          text2:
+            "You can only review after completing an appointment with this provider.",
+        });
+        return;
+      }
+
+      router.push({
+        pathname: "/(protected)/feedback",
+        params: {
+          type: providerType,
+          targetId: providerId,
+          targetName: providerName,
+        },
+      });
+    } catch (error) {
+      console.error("Error checking review eligibility:", error);
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setCheckingEligibility(false);
+    }
   };
 
   const renderStars = (rating: number, size: number = 16) => {
@@ -81,10 +120,16 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
       stars.push(
         <Ionicons
           key={i}
-          name={i <= rating ? "star" : i - 0.5 <= rating ? "star-half" : "star-outline"}
+          name={
+            i <= rating
+              ? "star"
+              : i - 0.5 <= rating
+                ? "star-half"
+                : "star-outline"
+          }
           size={size}
           color="#FFB800"
-        />
+        />,
       );
     }
     return <View style={styles.starsRow}>{stars}</View>;
@@ -102,7 +147,11 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "";
     const date = timestamp.toDate();
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
   };
 
   if (loading) {
@@ -122,11 +171,30 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
         <View style={styles.noReviewsContainer}>
           <Ionicons name="chatbubbles-outline" size={40} color={colors.gray} />
           <Text style={styles.noReviewsText}>No reviews yet</Text>
-          <Text style={styles.noReviewsSubtext}>Be the first to leave a review!</Text>
+          <Text style={styles.noReviewsSubtext}>
+            Be the first to leave a review!
+          </Text>
           {showWriteReviewButton && (
-            <TouchableOpacity style={styles.writeReviewBtn} onPress={handleWriteReview}>
-              <Ionicons name="create-outline" size={18} color={colors.white} />
-              <Text style={styles.writeReviewBtnText}>Write a Review</Text>
+            <TouchableOpacity
+              style={[
+                styles.writeReviewBtn,
+                checkingEligibility && { opacity: 0.6 },
+              ]}
+              onPress={handleWriteReview}
+              disabled={checkingEligibility}
+            >
+              {checkingEligibility ? (
+                <ActivityIndicator size={16} color={colors.white} />
+              ) : (
+                <Ionicons
+                  name="create-outline"
+                  size={18}
+                  color={colors.white}
+                />
+              )}
+              <Text style={styles.writeReviewBtnText}>
+                {checkingEligibility ? "Checking..." : "Write a Review"}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -139,9 +207,26 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
       <View style={styles.header}>
         <Text style={styles.sectionTitle}>Reviews & Ratings</Text>
         {showWriteReviewButton && (
-          <TouchableOpacity style={styles.writeReviewSmallBtn} onPress={handleWriteReview}>
-            <Ionicons name="create-outline" size={16} color={colors.primary} />
-            <Text style={styles.writeReviewSmallText}>Write Review</Text>
+          <TouchableOpacity
+            style={[
+              styles.writeReviewSmallBtn,
+              checkingEligibility && { opacity: 0.6 },
+            ]}
+            onPress={handleWriteReview}
+            disabled={checkingEligibility}
+          >
+            {checkingEligibility ? (
+              <ActivityIndicator size={14} color={colors.primary} />
+            ) : (
+              <Ionicons
+                name="create-outline"
+                size={16}
+                color={colors.primary}
+              />
+            )}
+            <Text style={styles.writeReviewSmallText}>
+              {checkingEligibility ? "Checking..." : "Write Review"}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -158,8 +243,13 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
             <View key={star} style={styles.ratingRow}>
               <Text style={styles.ratingNumber}>{star}</Text>
               <Ionicons name="star" size={12} color="#FFB800" />
-              {renderRatingBar(stats.ratingDistribution[star] || 0, stats.totalReviews)}
-              <Text style={styles.ratingCount}>{stats.ratingDistribution[star] || 0}</Text>
+              {renderRatingBar(
+                stats.ratingDistribution[star] || 0,
+                stats.totalReviews,
+              )}
+              <Text style={styles.ratingCount}>
+                {stats.ratingDistribution[star] || 0}
+              </Text>
             </View>
           ))}
         </View>
@@ -169,7 +259,10 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
       <View style={styles.recommendationCard}>
         <Ionicons name="thumbs-up" size={20} color={colors.success} />
         <Text style={styles.recommendationText}>
-          <Text style={styles.recommendationPercent}>{stats.recommendationRate}%</Text> would recommend
+          <Text style={styles.recommendationPercent}>
+            {stats.recommendationRate}%
+          </Text>{" "}
+          would recommend
         </Text>
       </View>
 
@@ -180,7 +273,8 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
           .map(([key, value]) => (
             <View key={key} style={styles.categoryItem}>
               <Text style={styles.categoryLabel}>
-                {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                {key.charAt(0).toUpperCase() +
+                  key.slice(1).replace(/([A-Z])/g, " $1")}
               </Text>
               <View style={styles.categoryRating}>
                 {renderStars(value, 14)}
@@ -203,12 +297,16 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
               </View>
               <View>
                 <Text style={styles.reviewerName}>{review.userName}</Text>
-                <Text style={styles.reviewDate}>{formatDate(review.createdAt)}</Text>
+                <Text style={styles.reviewDate}>
+                  {formatDate(review.createdAt)}
+                </Text>
               </View>
             </View>
             {renderStars(review.rating.overall, 14)}
           </View>
-          {review.title && <Text style={styles.reviewTitle}>{review.title}</Text>}
+          {review.title && (
+            <Text style={styles.reviewTitle}>{review.title}</Text>
+          )}
           <Text style={styles.reviewComment}>{review.comment}</Text>
           {review.providerResponse && (
             <View style={styles.responseCard}>
@@ -221,7 +319,9 @@ const ProviderReviews: React.FC<ProviderReviewsProps> = ({
 
       {stats.recentReviews.length > maxReviews && (
         <TouchableOpacity style={styles.viewAllBtn}>
-          <Text style={styles.viewAllText}>View All {stats.totalReviews} Reviews</Text>
+          <Text style={styles.viewAllText}>
+            View All {stats.totalReviews} Reviews
+          </Text>
           <Ionicons name="chevron-forward" size={18} color={colors.primary} />
         </TouchableOpacity>
       )}

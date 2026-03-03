@@ -1,13 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as AuthSession from "expo-auth-session";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   updatePassword as firebaseUpdatePassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
@@ -19,9 +23,11 @@ import {
   getDocs,
   query,
   setDoc,
-  where
+  where,
 } from "firebase/firestore";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+
+WebBrowser.maybeCompleteAuthSession();
 
 import { useToast } from "@/component/Toast/ToastProvider";
 import { auth, db } from "@/config/firebase";
@@ -95,7 +101,12 @@ export interface AdminInfo {
   city?: string;
 }
 
-export type AdditionalInfo = PatientInfo | NurseInfo | LabInfo | DeliveryInfo | AdminInfo;
+export type AdditionalInfo =
+  | PatientInfo
+  | NurseInfo
+  | LabInfo
+  | DeliveryInfo
+  | AdminInfo;
 
 // Backwards-compatible exports expected elsewhere in the app
 export type User = UserProfile;
@@ -111,10 +122,12 @@ interface AuthContextType {
     email: string,
     password: string,
     fullName: string,
-    phone: string
+    phone: string,
   ) => Promise<any>;
 
   login: (values: { email: string; password: string }) => Promise<any>;
+
+  loginWithGoogle: () => Promise<any>;
 
   logout: () => Promise<void>;
 
@@ -129,8 +142,12 @@ interface AuthContextType {
   saveAdditionalInfo: (info: AdditionalInfo) => Promise<void>;
 
   // Update basic profile fields (firstname, lastname, phoneNumber)
-  updateProfile: (data: { firstname?: string; lastname?: string; phoneNumber?: string }) => Promise<void>;
-  
+  updateProfile: (data: {
+    firstname?: string;
+    lastname?: string;
+    phoneNumber?: string;
+  }) => Promise<void>;
+
   // Backwards-compatible API used across the app
   register: (values: any) => Promise<any>;
   resendVerificationEmail: () => Promise<void>;
@@ -139,7 +156,10 @@ interface AuthContextType {
   verifyPasswordResetOTP: (otp: string) => Promise<boolean>;
   resendPasswordResetOTP: () => Promise<string>;
   updatePassword: (email: string) => Promise<void>;
-  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
   isLoading?: boolean;
 }
 
@@ -240,7 +260,7 @@ export const AuthProvider = ({ children }: any) => {
     email: string,
     password: string,
     fullName: string,
-    phone: string
+    phone: string,
   ) => {
     try {
       setLoading(true);
@@ -320,7 +340,11 @@ export const AuthProvider = ({ children }: any) => {
     try {
       setLoading(true);
       // Check if email already exists is skipped for brevity
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        values.email,
+        values.password,
+      );
 
       // Send verification email
       await sendEmailVerification(userCredential.user);
@@ -342,22 +366,27 @@ export const AuthProvider = ({ children }: any) => {
       await signOut(auth);
 
       // Store pending locally for verification screen
-      await AsyncStorage.setItem(PENDING_USER_KEY, JSON.stringify({
-        email: values.email,
-        password: values.password,
-        uid: userCredential.user.uid,
-        role: values.role,
-        firstname: values.firstname,
-        lastname: values.lastname,
-        phoneNumber: values.phoneNumber,
-        dateOfBirth: values.dateOfBirth,
-      }));
+      await AsyncStorage.setItem(
+        PENDING_USER_KEY,
+        JSON.stringify({
+          email: values.email,
+          password: values.password,
+          uid: userCredential.user.uid,
+          role: values.role,
+          firstname: values.firstname,
+          lastname: values.lastname,
+          phoneNumber: values.phoneNumber,
+          dateOfBirth: values.dateOfBirth,
+        }),
+      );
 
       toast.show(firebaseMessages.registerSuccess as any);
 
       return { requiresVerification: true };
     } catch (err: any) {
-      const msg = (firebaseMessages.errors as any)[err.code as string] || firebaseMessages.errors["auth/internal-error"];
+      const msg =
+        (firebaseMessages.errors as any)[err.code as string] ||
+        firebaseMessages.errors["auth/internal-error"];
       toast.show(msg as any);
       return { success: false };
     } finally {
@@ -385,6 +414,92 @@ export const AuthProvider = ({ children }: any) => {
         (firebaseMessages.errors as any)[err.code as string] ||
         firebaseMessages.errors["auth/internal-error"];
 
+      toast.show(msg as any);
+      return { success: false };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ---------------------------------------------------
+  // LOGIN WITH GOOGLE
+  // ---------------------------------------------------
+  const loginWithGoogle = async () => {
+    try {
+      setLoading(true);
+
+      // Build a Google OAuth2 redirect URI using Expo Auth Session
+      const redirectUri = AuthSession.makeRedirectUri({ scheme: "healthnest" });
+
+      // Start the Google OAuth2 flow
+      const discovery = {
+        authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+        tokenEndpoint: "https://oauth2.googleapis.com/token",
+      };
+
+      const request = new AuthSession.AuthRequest({
+        clientId:
+          "716753087878-ur2m2fcqt4e8cdi26o43k1aa2k6cjmeg.apps.googleusercontent.com",
+        scopes: ["openid", "profile", "email"],
+        redirectUri,
+        responseType: AuthSession.ResponseType.IdToken,
+        extraParams: { nonce: Math.random().toString(36).substring(7) },
+      });
+
+      await request.makeAuthUrlAsync(discovery);
+      const result = await request.promptAsync(discovery);
+
+      if (result.type !== "success") {
+        return { success: false };
+      }
+
+      const idToken = result.params?.id_token;
+      if (!idToken) {
+        toast.show({
+          type: "error",
+          text1: "Google Sign-In",
+          text2: "Failed to get ID token from Google.",
+        });
+        return { success: false };
+      }
+
+      // Sign in to Firebase with the Google credential
+      const credential = GoogleAuthProvider.credential(idToken);
+      const userCredential = await signInWithCredential(auth, credential);
+      const firebaseUser = userCredential.user;
+
+      // Check if user profile exists; if not, create a basic one
+      const userRef = doc(db, "users", firebaseUser.uid);
+      const userSnap = await getDoc(userRef);
+      if (!userSnap.exists()) {
+        // First-time Google sign-in — create user doc
+        const nameParts = (firebaseUser.displayName || "").split(/\s+/);
+        const firstname = nameParts[0] || "";
+        const lastname = nameParts.slice(1).join(" ") || "";
+        await setDoc(
+          userRef,
+          {
+            firstname,
+            lastname,
+            email: firebaseUser.email || "",
+            phoneNumber: firebaseUser.phoneNumber || "",
+            role: "patient",
+            profileCompleted: false,
+            createdAt: new Date().toISOString(),
+          },
+          { merge: true },
+        );
+      }
+
+      const profile = await getUserProfile();
+      setUser(profile);
+
+      return { success: true, user: profile };
+    } catch (err: any) {
+      console.warn("Google sign-in error:", err);
+      const msg =
+        (firebaseMessages.errors as any)[err.code as string] ||
+        firebaseMessages.errors["auth/internal-error"];
       toast.show(msg as any);
       return { success: false };
     } finally {
@@ -439,20 +554,28 @@ export const AuthProvider = ({ children }: any) => {
       // 2) if still empty, fetch all and filter client-side using case-insensitive matching
       if (filter && snap.empty) {
         try {
-          console.warn("getAllUsers: normalized query returned 0 results for filter:", filter);
+          console.warn(
+            "getAllUsers: normalized query returned 0 results for filter:",
+            filter,
+          );
           // try raw filter
           const rawQ = query(usersRef, where("role", "==", filter));
           const rawSnap = await getDocs(rawQ);
           if (!rawSnap.empty) {
-            return rawSnap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile));
+            return rawSnap.docs.map(
+              (d) => ({ uid: d.id, ...d.data() }) as UserProfile,
+            );
           }
 
           // final fallback: fetch all and filter client-side
-          console.warn("getAllUsers: trying client-side filtering fallback for filter:", filter);
+          console.warn(
+            "getAllUsers: trying client-side filtering fallback for filter:",
+            filter,
+          );
           const allSnap = await getDocs(query(usersRef));
           const lc = (filter || "").toLowerCase();
           const filtered = allSnap.docs
-            .map((d) => ({ uid: d.id, ...d.data() } as UserProfile))
+            .map((d) => ({ uid: d.id, ...d.data() }) as UserProfile)
             .filter((u) => {
               const role = (u.role || "").toString().toLowerCase();
               return role === lc || role.includes(lc) || lc.includes(role);
@@ -469,7 +592,7 @@ export const AuthProvider = ({ children }: any) => {
           ({
             uid: d.id,
             ...d.data(),
-          } as UserProfile)
+          }) as UserProfile,
       );
     } catch {
       return [];
@@ -484,14 +607,20 @@ export const AuthProvider = ({ children }: any) => {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
       const userDocRef = doc(db, "users", uid);
-      await setDoc(userDocRef, {
-        additionalInfo: info,
-        profileCompleted: true,
-        updatedAt: new Date().toISOString(),
-      }, { merge: true });
+      await setDoc(
+        userDocRef,
+        {
+          additionalInfo: info,
+          profileCompleted: true,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      );
 
       // Update local state
-      setUser((prev) => prev ? { ...prev, additionalInfo: info, profileCompleted: true } : prev);
+      setUser((prev) =>
+        prev ? { ...prev, additionalInfo: info, profileCompleted: true } : prev,
+      );
     } catch (e) {
       console.error("saveAdditionalInfo error:", e);
       throw e;
@@ -501,25 +630,45 @@ export const AuthProvider = ({ children }: any) => {
   // ---------------------------------------------------
   // Update basic profile fields and maintain publicPhoneIndex
   // ---------------------------------------------------
-  const updateProfile = async (data: { firstname?: string; lastname?: string; phoneNumber?: string }): Promise<void> => {
+  const updateProfile = async (data: {
+    firstname?: string;
+    lastname?: string;
+    phoneNumber?: string;
+  }): Promise<void> => {
     try {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
       const userDocRef = doc(db, "users", uid);
-      await setDoc(userDocRef, { ...data, updatedAt: new Date().toISOString() }, { merge: true });
+      await setDoc(
+        userDocRef,
+        { ...data, updatedAt: new Date().toISOString() },
+        { merge: true },
+      );
 
       // If phone changed, update publicPhoneIndex
       if (data.phoneNumber) {
         const newDigits = data.phoneNumber.replace(/\D+/g, "");
         try {
-          await setDoc(doc(db, "publicPhoneIndex", newDigits), { uid, email: auth.currentUser?.email || null });
+          await setDoc(doc(db, "publicPhoneIndex", newDigits), {
+            uid,
+            email: auth.currentUser?.email || null,
+          });
         } catch (e) {
           console.warn("Failed to set publicPhoneIndex:", e);
         }
       }
 
       // Update local state
-      setUser((prev) => prev ? { ...prev, firstname: data.firstname || prev.firstname, lastname: data.lastname || prev.lastname, phoneNumber: data.phoneNumber || prev.phoneNumber } : prev);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              firstname: data.firstname || prev.firstname,
+              lastname: data.lastname || prev.lastname,
+              phoneNumber: data.phoneNumber || prev.phoneNumber,
+            }
+          : prev,
+      );
     } catch (e) {
       console.error("updateProfile error:", e);
       throw e;
@@ -553,6 +702,7 @@ export const AuthProvider = ({ children }: any) => {
         loading,
         signup,
         login,
+        loginWithGoogle,
         logout,
         resetPassword,
         getUserProfile,
@@ -573,12 +723,19 @@ export const AuthProvider = ({ children }: any) => {
             if (pendingStr) {
               const pending = safeJSONParse(pendingStr);
               if (pending && pending.email && pending.password) {
-                const userCredential = await signInWithEmailAndPassword(auth, pending.email, pending.password);
+                const userCredential = await signInWithEmailAndPassword(
+                  auth,
+                  pending.email,
+                  pending.password,
+                );
                 await sendEmailVerification(userCredential.user);
                 await signOut(auth);
                 return;
               } else {
-                console.warn("resendVerificationEmail: pending data invalid", pendingStr);
+                console.warn(
+                  "resendVerificationEmail: pending data invalid",
+                  pendingStr,
+                );
               }
             }
           } catch (e) {
@@ -597,50 +754,64 @@ export const AuthProvider = ({ children }: any) => {
             // Temporarily sign in to check verification; set skip flag so listener ignores this transient sign-in
             skipAuthHandlingRef.current = true;
             try {
-              userCredential = await signInWithEmailAndPassword(auth, pendingUser.email, pendingUser.password);
+              userCredential = await signInWithEmailAndPassword(
+                auth,
+                pendingUser.email,
+                pendingUser.password,
+              );
               await userCredential.user.reload();
               const isVerified = userCredential.user.emailVerified;
 
               if (isVerified) {
                 // Move to users collection
-                  // Ensure role is normalized when moving to users collection
-                  const normalizedRole = ((): string => {
-                    const r = pendingUser.role || "user";
-                    const map: { [k: string]: string } = {
-                      User: "user",
-                      user: "user",
-                      Lab: "lab",
-                      lab: "lab",
-                      Nurse: "nurse",
-                      nurse: "nurse",
-                      "Medicine Delivery": "delivery",
-                      "Medicine delivery": "delivery",
-                      Delivery: "delivery",
-                      delivery: "delivery",
-                    };
-                    return map[r] || (typeof r === "string" ? r.toLowerCase() : "user");
-                  })();
+                // Ensure role is normalized when moving to users collection
+                const normalizedRole = ((): string => {
+                  const r = pendingUser.role || "user";
+                  const map: { [k: string]: string } = {
+                    User: "user",
+                    user: "user",
+                    Lab: "lab",
+                    lab: "lab",
+                    Nurse: "nurse",
+                    nurse: "nurse",
+                    "Medicine Delivery": "delivery",
+                    "Medicine delivery": "delivery",
+                    Delivery: "delivery",
+                    delivery: "delivery",
+                  };
+                  return (
+                    map[r] || (typeof r === "string" ? r.toLowerCase() : "user")
+                  );
+                })();
 
-                  await setDoc(doc(db, "users", userCredential.user.uid), {
-                    uid: userCredential.user.uid,
-                    email: pendingUser.email,
-                    firstname: pendingUser.firstname,
-                    lastname: pendingUser.lastname,
-                    role: normalizedRole,
-                    phoneNumber: pendingUser.phoneNumber,
-                    dateOfBirth: pendingUser.dateOfBirth,
-                    emailVerified: true,
-                    profileCompleted: false,
-                    createdAt: new Date().toISOString(),
-                  });
+                await setDoc(doc(db, "users", userCredential.user.uid), {
+                  uid: userCredential.user.uid,
+                  email: pendingUser.email,
+                  firstname: pendingUser.firstname,
+                  lastname: pendingUser.lastname,
+                  role: normalizedRole,
+                  phoneNumber: pendingUser.phoneNumber,
+                  dateOfBirth: pendingUser.dateOfBirth,
+                  emailVerified: true,
+                  profileCompleted: false,
+                  createdAt: new Date().toISOString(),
+                });
 
                 // Delete pending user doc
-                await deleteDoc(doc(db, "pendingUsers", userCredential.user.uid));
+                await deleteDoc(
+                  doc(db, "pendingUsers", userCredential.user.uid),
+                );
 
                 // Create publicPhoneIndex entry
-                const digitsOnly = (pendingUser.phoneNumber || "").replace(/\D+/g, "");
+                const digitsOnly = (pendingUser.phoneNumber || "").replace(
+                  /\D+/g,
+                  "",
+                );
                 if (digitsOnly) {
-                  await setDoc(doc(db, "publicPhoneIndex", digitsOnly), { uid: userCredential.user.uid, email: pendingUser.email });
+                  await setDoc(doc(db, "publicPhoneIndex", digitsOnly), {
+                    uid: userCredential.user.uid,
+                    email: pendingUser.email,
+                  });
                 }
 
                 // Mark verification complete and remove pending flag
@@ -651,7 +822,10 @@ export const AuthProvider = ({ children }: any) => {
                 try {
                   router.replace("/(auth)");
                 } catch (navErr) {
-                  console.warn("Router navigation failed after verification:", navErr);
+                  console.warn(
+                    "Router navigation failed after verification:",
+                    navErr,
+                  );
                 }
 
                 return true;
@@ -660,12 +834,18 @@ export const AuthProvider = ({ children }: any) => {
               return false;
             } finally {
               // Always sign out the temporary session and resume normal auth handling
-              try { if (userCredential) await signOut(auth); } catch (e) { /* ignore */ }
+              try {
+                if (userCredential) await signOut(auth);
+              } catch (e) {
+                /* ignore */
+              }
               skipAuthHandlingRef.current = false;
             }
           } catch (e) {
             console.error("checkEmailVerification error:", e);
-            try { if (userCredential) await signOut(auth); } catch (_) {}
+            try {
+              if (userCredential) await signOut(auth);
+            } catch (_) {}
             skipAuthHandlingRef.current = false;
             return false;
           }
@@ -682,9 +862,25 @@ export const AuthProvider = ({ children }: any) => {
             }
             const data: any = idx.data();
             const otp = Math.floor(100000 + Math.random() * 900000).toString();
-            await setDoc(doc(db, "passwordResetOTPs", normalized), { phoneNumber, uid: data.uid, email: data.email || null, otp, verified: false, createdAt: new Date().toISOString() });
+            await setDoc(doc(db, "passwordResetOTPs", normalized), {
+              phoneNumber,
+              uid: data.uid,
+              email: data.email || null,
+              otp,
+              verified: false,
+              createdAt: new Date().toISOString(),
+            });
             await AsyncStorage.setItem(OTP_KEY, otp);
-            await AsyncStorage.setItem(PENDING_USER_KEY, JSON.stringify({ phoneNumber, isPasswordReset: true, uid: data.uid, email: data.email || null, createdAt: new Date().toISOString() }));
+            await AsyncStorage.setItem(
+              PENDING_USER_KEY,
+              JSON.stringify({
+                phoneNumber,
+                isPasswordReset: true,
+                uid: data.uid,
+                email: data.email || null,
+                createdAt: new Date().toISOString(),
+              }),
+            );
             console.log("Password reset OTP:", otp);
             return otp;
           } catch (e) {
@@ -692,16 +888,24 @@ export const AuthProvider = ({ children }: any) => {
             throw e;
           }
         },
-        verifyPasswordResetOTP: async (enteredOTP: string): Promise<boolean> => {
+        verifyPasswordResetOTP: async (
+          enteredOTP: string,
+        ): Promise<boolean> => {
           const stored = await AsyncStorage.getItem(OTP_KEY);
           if (enteredOTP === stored) return true;
-          const err: any = new Error("Invalid OTP"); err.code = "invalid-otp"; throw err;
+          const err: any = new Error("Invalid OTP");
+          err.code = "invalid-otp";
+          throw err;
         },
         resendPasswordResetOTP: async (): Promise<string> => {
           const pendingStr = await AsyncStorage.getItem(PENDING_USER_KEY);
-          if (!pendingStr) { throw new Error("No pending reset"); }
+          if (!pendingStr) {
+            throw new Error("No pending reset");
+          }
           const pending = safeJSONParse(pendingStr);
-          if (!pending) { throw new Error("Invalid pending reset data"); }
+          if (!pending) {
+            throw new Error("Invalid pending reset data");
+          }
           const otp = Math.floor(100000 + Math.random() * 900000).toString();
           await AsyncStorage.setItem(OTP_KEY, otp);
           console.log("Resent OTP:", otp);
@@ -712,9 +916,16 @@ export const AuthProvider = ({ children }: any) => {
           await AsyncStorage.removeItem(OTP_KEY);
           await AsyncStorage.removeItem(PENDING_USER_KEY);
         },
-        changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
-          if (!auth.currentUser || !auth.currentUser.email) throw new Error("Not authenticated");
-          const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+        changePassword: async (
+          currentPassword: string,
+          newPassword: string,
+        ): Promise<void> => {
+          if (!auth.currentUser || !auth.currentUser.email)
+            throw new Error("Not authenticated");
+          const credential = EmailAuthProvider.credential(
+            auth.currentUser.email,
+            currentPassword,
+          );
           await reauthenticateWithCredential(auth.currentUser, credential);
           await firebaseUpdatePassword(auth.currentUser, newPassword);
         },
@@ -730,8 +941,7 @@ export const AuthProvider = ({ children }: any) => {
 // -------------------------------
 export const useFirebaseAuth = () => {
   const ctx = useContext(AuthContext);
-  if (!ctx)
-    throw new Error("useFirebaseAuth must be used inside AuthProvider");
+  if (!ctx) throw new Error("useFirebaseAuth must be used inside AuthProvider");
   return ctx;
 };
 

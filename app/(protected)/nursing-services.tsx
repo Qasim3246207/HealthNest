@@ -13,13 +13,36 @@ import ChatService, { Conversation } from "@/services/ChatService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+import {
+    ActivityIndicator,
+    Animated,
+    Dimensions,
+    Platform,
+    RefreshControl,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
 
-type ServiceType = "All" | "Elderly Care" | "Child Care" | "Patient Care" | "Post-Surgery";
+type ServiceType =
+  | "All"
+  | "Elderly Care"
+  | "Child Care"
+  | "Patient Care"
+  | "Post-Surgery";
 
 // Transform Firebase nurse data to card format
 interface NurseCardData {
@@ -49,16 +72,19 @@ const NursingServices = () => {
 
   // Appointment booking state
   const [showBookingModal, setShowBookingModal] = useState(false);
-  const [selectedNurse, setSelectedNurse] = useState<NurseCardData | null>(null);
+  const [selectedNurse, setSelectedNurse] = useState<NurseCardData | null>(
+    null,
+  );
   const [confirmModal, setConfirmModal] = useState({
     visible: false,
     title: "",
     message: "",
-    onConfirm: () => { },
-    type: "success" as any
+    onConfirm: () => {},
+    type: "success" as any,
   });
 
-  const closeConfirmModal = () => setConfirmModal(prev => ({ ...prev, visible: false }));
+  const closeConfirmModal = () =>
+    setConfirmModal((prev) => ({ ...prev, visible: false }));
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -68,17 +94,25 @@ const NursingServices = () => {
   useEffect(() => {
     if (!user?.uid) return;
 
-    const unsubscribe = ChatService.listenToConversations(user.uid, (convs: Conversation[]) => {
-      const counts: Record<string, number> = {};
-      convs.forEach(c => {
-        // If I am the patient, the other person is deliveryPersonId (Nurse)
-        // Check if unread count exists and I was NOT the last sender
-        if (c.deliveryPersonId && c.unreadCount > 0 && c.lastMessageSenderId !== user.uid) {
-          counts[c.deliveryPersonId] = c.unreadCount;
-        }
-      });
-      setUnreadCounts(counts);
-    }, false); // false = I am patient
+    const unsubscribe = ChatService.listenToConversations(
+      user.uid,
+      (convs: Conversation[]) => {
+        const counts: Record<string, number> = {};
+        convs.forEach((c) => {
+          // If I am the patient, the other person is deliveryPersonId (Nurse)
+          // Check if unread count exists and I was NOT the last sender
+          if (
+            c.deliveryPersonId &&
+            c.unreadCount > 0 &&
+            c.lastMessageSenderId !== user.uid
+          ) {
+            counts[c.deliveryPersonId] = c.unreadCount;
+          }
+        });
+        setUnreadCounts(counts);
+      },
+      false,
+    ); // false = I am patient
 
     return () => unsubscribe();
   }, [user]);
@@ -98,7 +132,10 @@ const NursingServices = () => {
     ]).start();
   }, []);
 
-  const filterOptions: Array<{ label: ServiceType; icon: keyof typeof Ionicons.glyphMap }> = [
+  const filterOptions: Array<{
+    label: ServiceType;
+    icon: keyof typeof Ionicons.glyphMap;
+  }> = [
     { label: "All", icon: "grid" },
     { label: "Elderly Care", icon: "accessibility" },
     { label: "Child Care", icon: "happy" },
@@ -114,13 +151,18 @@ const NursingServices = () => {
         .filter((user: User) => user.profileCompleted && user.additionalInfo)
         .map((user: User) => {
           const info = user.additionalInfo as NurseInfo;
-          const fullName = `${user.firstname || ""} ${user.lastname || ""}`.trim() || "Nurse";
+          const fullName =
+            `${user.firstname || ""} ${user.lastname || ""}`.trim() || "Nurse";
 
           // Map availability string to proper type
           let availability: "Available" | "Busy" | "Offline" = "Offline";
           if (info.availability) {
             const avail = info.availability.toLowerCase();
-            if (avail === "available" || avail === "full-time" || avail === "part-time") {
+            if (
+              avail === "available" ||
+              avail === "full-time" ||
+              avail === "part-time"
+            ) {
               availability = "Available";
             } else if (avail === "busy" || avail === "on-call") {
               availability = "Busy";
@@ -163,12 +205,16 @@ const NursingServices = () => {
     return nurses.filter((nurse) => {
       const matchesSearch =
         nurse.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        nurse.specialization.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        nurse.specialization
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase()) ||
         nurse.city.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesFilter =
         selectedFilter === "All" ||
-        nurse.specialization.toLowerCase().includes(selectedFilter.toLowerCase());
+        nurse.specialization
+          .toLowerCase()
+          .includes(selectedFilter.toLowerCase());
 
       return matchesSearch && matchesFilter;
     });
@@ -177,7 +223,9 @@ const NursingServices = () => {
   // Stats
   const stats = useMemo(() => {
     const total = nurses.length;
-    const available = nurses.filter((n) => n.availability === "Available").length;
+    const available = nurses.filter(
+      (n) => n.availability === "Available",
+    ).length;
     return { total, available };
   }, [nurses]);
 
@@ -185,7 +233,10 @@ const NursingServices = () => {
     if (!user) return;
 
     try {
-      const hasAccepted = await AppointmentService.checkAcceptedAppointment(user.uid, nurse.id);
+      const hasAccepted = await AppointmentService.checkAcceptedAppointment(
+        user.uid,
+        nurse.id,
+      );
 
       if (hasAccepted) {
         router.push({
@@ -200,7 +251,8 @@ const NursingServices = () => {
         toast.show({
           type: "error",
           text1: "Chat Unavailable",
-          text2: "You can only chat with this nurse after your appointment is accepted.",
+          text2:
+            "You can only chat with this nurse after your appointment is accepted.",
         });
       }
     } catch (error) {
@@ -275,7 +327,8 @@ const NursingServices = () => {
       const isAvailable = await AppointmentService.checkNurseAvailability(
         selectedNurse.id,
         appointmentData.date,
-        appointmentData.time
+        appointmentData.time,
+        appointmentData.duration,
       );
 
       if (!isAvailable) {
@@ -287,7 +340,8 @@ const NursingServices = () => {
         return;
       }
 
-      const userName = `${user.firstname || ""} ${user.lastname || ""}`.trim() || "User";
+      const userName =
+        `${user.firstname || ""} ${user.lastname || ""}`.trim() || "User";
 
       await AppointmentService.createAppointment({
         userId: user.uid,
@@ -320,7 +374,6 @@ const NursingServices = () => {
       setTimeout(() => {
         router.push("/(protected)/(tabs)/appointment");
       }, 1500);
-
     } catch (error) {
       console.error("Error booking appointment:", error);
       toast.show({
@@ -369,17 +422,24 @@ const NursingServices = () => {
               <Text style={styles.headerTitle}>Nursing Services</Text>
               <View style={{ width: 40 }} />
             </View>
-            <Text style={styles.headerSubtitle}>Find professional nurses for your care needs</Text>
+            <Text style={styles.headerSubtitle}>
+              Find professional nurses for your care needs
+            </Text>
           </Animated.View>
         </SafeAreaView>
       </LinearGradient>
 
       <SafeAreaView edges={["bottom"]} style={styles.container}>
         {/* Search Bar */}
-        <Animated.View style={[styles.searchWrapper, {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }]
-        }]}>
+        <Animated.View
+          style={[
+            styles.searchWrapper,
+            {
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
+        >
           <FormInput
             LeftIcon={SearchIcon}
             placeholder="Search nurses by name or specialization..."
@@ -390,10 +450,15 @@ const NursingServices = () => {
         </Animated.View>
 
         {/* Header Stats */}
-        <Animated.View style={[styles.headerStats, {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }]
-        }]}>
+        <Animated.View
+          style={[
+            styles.headerStats,
+            {
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
+        >
           <StatCard
             icon="people"
             value={stats.total}
@@ -427,7 +492,6 @@ const NursingServices = () => {
               icon={filter.icon}
               isActive={selectedFilter === filter.label}
               onPress={() => setSelectedFilter(filter.label)}
-
             />
           ))}
         </ScrollView>
@@ -435,7 +499,8 @@ const NursingServices = () => {
         {/* Results Count */}
         <View style={styles.resultsHeader}>
           <Text style={styles.resultsText}>
-            {filteredNurses.length} {filteredNurses.length === 1 ? "Nurse" : "Nurses"} Found
+            {filteredNurses.length}{" "}
+            {filteredNurses.length === 1 ? "Nurse" : "Nurses"} Found
           </Text>
           <TouchableOpacity style={styles.sortButton}>
             <Ionicons name="funnel" size={16} color={colors.primary} />
@@ -448,7 +513,11 @@ const NursingServices = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.primary]}
+            />
           }
         >
           {filteredNurses.length > 0 ? (
@@ -532,7 +601,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 24,
   },
   headerSafeArea: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0,
   },
   headerContent: {
     paddingHorizontal: sizes.paddingHorizontal,

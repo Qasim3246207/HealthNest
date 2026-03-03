@@ -1,5 +1,16 @@
 import { db } from "@/config/firebase";
-import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, setDoc, Timestamp, where } from "firebase/firestore";
+import {
+    addDoc,
+    collection,
+    deleteDoc,
+    doc,
+    getDocs,
+    onSnapshot,
+    query,
+    setDoc,
+    Timestamp,
+    where,
+} from "firebase/firestore";
 
 export interface Notification {
   id: string;
@@ -13,13 +24,21 @@ export interface Notification {
 }
 
 class NotificationService {
+  // Strip undefined values from an object (Firestore rejects undefined)
+  private sanitizeData(obj: any): any {
+    if (obj === null || obj === undefined) return {};
+    return Object.fromEntries(
+      Object.entries(obj).filter(([_, v]) => v !== undefined),
+    );
+  }
+
   // Create notification
   async createNotification(
     userId: string,
     type: "message" | "order" | "status" | "appointment" | "complaint",
     title: string,
     body: string,
-    data: any
+    data: any,
   ): Promise<void> {
     try {
       await addDoc(collection(db, "notifications"), {
@@ -27,7 +46,7 @@ class NotificationService {
         type,
         title,
         body,
-        data,
+        data: this.sanitizeData(data),
         read: false,
         timestamp: Timestamp.now(),
       });
@@ -42,19 +61,19 @@ class NotificationService {
     type: "message" | "order" | "status" | "appointment" | "complaint",
     title: string,
     body: string,
-    data: any
+    data: any,
   ): Promise<void> {
     try {
       // Get all admin users
       const adminsQuery = query(
         collection(db, "users"),
-        where("role", "==", "admin")
+        where("role", "==", "admin"),
       );
       const adminsSnapshot = await getDocs(adminsQuery);
 
       // Create notification for each admin
       const notificationPromises = adminsSnapshot.docs.map((adminDoc) =>
-        this.createNotification(adminDoc.id, type, title, body, data)
+        this.createNotification(adminDoc.id, type, title, body, data),
       );
 
       await Promise.all(notificationPromises);
@@ -68,21 +87,27 @@ class NotificationService {
   // Listen to notifications
   listenToNotifications(
     userId: string,
-    callback: (notifications: Notification[]) => void
+    callback: (notifications: Notification[]) => void,
   ) {
     try {
-      console.log("NotificationService.listenToNotifications: Setting up listener for userId:", userId);
-      
+      console.log(
+        "NotificationService.listenToNotifications: Setting up listener for userId:",
+        userId,
+      );
+
       const q = query(
         collection(db, "notifications"),
-        where("userId", "==", userId)
+        where("userId", "==", userId),
         // Removed validation for read status to fetch all notifications
       );
 
       const unsubscribe = onSnapshot(
-        q, 
+        q,
         (snapshot) => {
-          console.log("NotificationService.listenToNotifications: Snapshot received, docs count:", snapshot.docs.length);
+          console.log(
+            "NotificationService.listenToNotifications: Snapshot received, docs count:",
+            snapshot.docs.length,
+          );
           const notifications: Notification[] = snapshot.docs
             .map((doc) => ({
               id: doc.id,
@@ -92,8 +117,11 @@ class NotificationService {
           callback(notifications);
         },
         (error) => {
-          console.error("NotificationService.listenToNotifications: Snapshot error:", error);
-        }
+          console.error(
+            "NotificationService.listenToNotifications: Snapshot error:",
+            error,
+          );
+        },
       );
 
       return unsubscribe;
@@ -109,7 +137,7 @@ class NotificationService {
       await setDoc(
         doc(db, "notifications", notificationId),
         { read: true },
-        { merge: true }
+        { merge: true },
       );
     } catch (error) {
       console.error("Error marking notification as read:", error);
@@ -123,12 +151,16 @@ class NotificationService {
       const q = query(
         collection(db, "notifications"),
         where("userId", "==", userId),
-        where("read", "==", false)
+        where("read", "==", false),
       );
 
-      const snapshot = await import("firebase/firestore").then(m => m.getDocs(q));
+      const snapshot = await import("firebase/firestore").then((m) =>
+        m.getDocs(q),
+      );
 
-      const batch = await import("firebase/firestore").then(m => m.writeBatch(db));
+      const batch = await import("firebase/firestore").then((m) =>
+        m.writeBatch(db),
+      );
 
       snapshot.docs.forEach((doc) => {
         batch.update(doc.ref, { read: true });
@@ -156,11 +188,15 @@ class NotificationService {
     try {
       const q = query(
         collection(db, "notifications"),
-        where("userId", "==", userId)
+        where("userId", "==", userId),
       );
 
-      const snapshot = await import("firebase/firestore").then(m => m.getDocs(q));
-      const batch = await import("firebase/firestore").then(m => m.writeBatch(db));
+      const snapshot = await import("firebase/firestore").then((m) =>
+        m.getDocs(q),
+      );
+      const batch = await import("firebase/firestore").then((m) =>
+        m.writeBatch(db),
+      );
 
       snapshot.docs.forEach((doc) => {
         batch.delete(doc.ref);
@@ -181,7 +217,7 @@ class NotificationService {
     appointmentId: string,
     providerName: string,
     appointmentTime: Date,
-    appointmentType: "nurse" | "lab" | "delivery"
+    appointmentType: "nurse" | "lab" | "delivery",
   ): Promise<string | null> {
     try {
       // Calculate 5 minutes before appointment
@@ -220,15 +256,17 @@ class NotificationService {
       const q = query(
         collection(db, "scheduledReminders"),
         where("sent", "==", false),
-        where("reminderTime", "<=", now)
+        where("reminderTime", "<=", now),
       );
 
-      const snapshot = await import("firebase/firestore").then(m => m.getDocs(q));
+      const snapshot = await import("firebase/firestore").then((m) =>
+        m.getDocs(q),
+      );
       let sentCount = 0;
 
       for (const reminderDoc of snapshot.docs) {
         const reminder = reminderDoc.data();
-        
+
         // Create notification
         await this.createNotification(
           reminder.userId,
@@ -238,7 +276,7 @@ class NotificationService {
           {
             appointmentId: reminder.appointmentId,
             appointmentType: reminder.appointmentType,
-          }
+          },
         );
 
         // Mark as sent
@@ -256,7 +294,7 @@ class NotificationService {
   // Start reminder checker (for testing - runs every minute)
   startReminderChecker(intervalMs: number = 60000): () => void {
     console.log("Starting reminder checker...");
-    
+
     const intervalId = setInterval(async () => {
       try {
         const count = await this.checkAndSendDueReminders();
@@ -281,11 +319,15 @@ class NotificationService {
       const q = query(
         collection(db, "scheduledReminders"),
         where("appointmentId", "==", appointmentId),
-        where("sent", "==", false)
+        where("sent", "==", false),
       );
 
-      const snapshot = await import("firebase/firestore").then(m => m.getDocs(q));
-      const batch = await import("firebase/firestore").then(m => m.writeBatch(db));
+      const snapshot = await import("firebase/firestore").then((m) =>
+        m.getDocs(q),
+      );
+      const batch = await import("firebase/firestore").then((m) =>
+        m.writeBatch(db),
+      );
 
       snapshot.docs.forEach((doc) => {
         batch.delete(doc.ref);
@@ -304,16 +346,21 @@ class NotificationService {
       const q = query(
         collection(db, "scheduledReminders"),
         where("userId", "==", userId),
-        where("sent", "==", false)
+        where("sent", "==", false),
       );
 
-      const snapshot = await import("firebase/firestore").then(m => m.getDocs(q));
+      const snapshot = await import("firebase/firestore").then((m) =>
+        m.getDocs(q),
+      );
       return snapshot.docs
         .map((doc) => ({
           id: doc.id,
           ...doc.data(),
         }))
-        .sort((a: any, b: any) => a.reminderTime.toMillis() - b.reminderTime.toMillis());
+        .sort(
+          (a: any, b: any) =>
+            a.reminderTime.toMillis() - b.reminderTime.toMillis(),
+        );
     } catch (error) {
       console.error("Error getting upcoming reminders:", error);
       throw error;

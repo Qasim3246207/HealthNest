@@ -58,13 +58,17 @@ const NurseProfile = () => {
     reviewCount: parseInt(params.reviewCount as string) || 0,
     experience: params.experience as string,
     availability: params.availability as string,
-    serviceType: params.serviceType ? JSON.parse(params.serviceType as string) : [],
+    serviceType: params.serviceType
+      ? JSON.parse(params.serviceType as string)
+      : [],
     hourlyRate: params.hourlyRate as string,
     city: params.city as string,
     certifications: params.certifications as string,
   };
 
-  const certificationsList = nurse.certifications ? nurse.certifications.split(",") : ["Certified Nurse"];
+  const certificationsList = nurse.certifications
+    ? nurse.certifications.split(",")
+    : ["Certified Nurse"];
 
   const getAvailabilityColor = () => {
     switch (nurse.availability) {
@@ -83,7 +87,10 @@ const NurseProfile = () => {
     if (!user) return;
 
     try {
-      const hasAccepted = await AppointmentService.checkAcceptedAppointment(user.uid, nurse.id);
+      const hasAccepted = await AppointmentService.checkAcceptedAppointment(
+        user.uid,
+        nurse.id,
+      );
 
       if (hasAccepted) {
         router.push({
@@ -98,7 +105,8 @@ const NurseProfile = () => {
         toast.show({
           type: "error",
           text1: "Chat Unavailable",
-          text2: "You can only chat with this nurse after your appointment is accepted.",
+          text2:
+            "You can only chat with this nurse after your appointment is accepted.",
         });
       }
     } catch (error) {
@@ -113,7 +121,11 @@ const NurseProfile = () => {
 
   const handleBookNow = () => {
     if (!user) {
-      toast.show({ type: "error", text1: "Login Required", text2: "Please login to book an appointment" });
+      toast.show({
+        type: "error",
+        text1: "Login Required",
+        text2: "Please login to book an appointment",
+      });
       return;
     }
     setShowBookingModal(true);
@@ -129,10 +141,19 @@ const NurseProfile = () => {
   }) => {
     try {
       setIsBooking(true);
-      const isAvailable = await AppointmentService.checkNurseAvailability(nurse.id, appointmentData.date, appointmentData.time);
+      const isAvailable = await AppointmentService.checkNurseAvailability(
+        nurse.id,
+        appointmentData.date,
+        appointmentData.time,
+        appointmentData.duration,
+      );
 
       if (!isAvailable) {
-        toast.show({ type: "error", text1: "Time Slot Unavailable", text2: "Nurse is already booked for this time." });
+        toast.show({
+          type: "error",
+          text1: "Time Slot Unavailable",
+          text2: "Nurse is already booked for this time.",
+        });
         setIsBooking(false);
         return;
       }
@@ -188,7 +209,10 @@ const NurseProfile = () => {
             </TouchableOpacity>
 
             <View style={styles.imageWrapper}>
-              <Image source={{ uri: nurse.image }} style={styles.profileImage} />
+              <Image
+                source={{ uri: nurse.image }}
+                style={styles.profileImage}
+              />
               <View
                 style={[
                   styles.availabilityDot,
@@ -197,24 +221,36 @@ const NurseProfile = () => {
               />
             </View>
             <Text style={styles.headerName}>{nurse.name}</Text>
-            <Text style={styles.headerSpecialization}>{nurse.specialization}</Text>
-            {nurse.city ? <Text style={styles.headerLocation}><Ionicons name="location" size={14} color="rgba(255,255,255,0.8)" /> {nurse.city}</Text> : null}
+            <Text style={styles.headerSpecialization}>
+              {nurse.specialization}
+            </Text>
+            {nurse.city ? (
+              <Text style={styles.headerLocation}>
+                <Ionicons
+                  name="location"
+                  size={14}
+                  color="rgba(255,255,255,0.8)"
+                />{" "}
+                {nurse.city}
+              </Text>
+            ) : null}
 
             {/* Rating */}
             <View style={styles.headerRating}>
               <Ionicons name="star" size={18} color="#FFB800" />
               <Text style={styles.ratingText}>{nurse.rating}</Text>
-              <Text style={styles.headerReviewText}>({nurse.reviewCount} reviews)</Text>
+              <Text style={styles.headerReviewText}>
+                ({nurse.reviewCount} reviews)
+              </Text>
             </View>
           </LinearGradient>
 
           <Animated.View
             style={{
               opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }]
+              transform: [{ translateY: slideAnim }],
             }}
           >
-
             {/* Quick Stats */}
             <View style={styles.quickStats}>
               <View style={styles.statItem}>
@@ -287,11 +323,11 @@ const NurseProfile = () => {
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>About</Text>
               <Text style={styles.aboutText}>
-                {nurse.name} is a highly experienced {nurse.specialization.toLowerCase()} with{" "}
-                {nurse.experience} of professional practice. Dedicated to providing
-                exceptional care and support to patients and their families.
-                Specialized in multiple care areas including{" "}
-                {nurse.serviceType.join(", ")}.
+                {nurse.name} is a highly experienced{" "}
+                {nurse.specialization.toLowerCase()} with {nurse.experience} of
+                professional practice. Dedicated to providing exceptional care
+                and support to patients and their families. Specialized in
+                multiple care areas including {nurse.serviceType.join(", ")}.
               </Text>
             </View>
 
@@ -304,7 +340,9 @@ const NurseProfile = () => {
                   </View>
                   <View style={styles.qualificationInfo}>
                     <Text style={styles.qualificationTitle}>{cert.trim()}</Text>
-                    <Text style={styles.qualificationDetail}>Verified Credential</Text>
+                    <Text style={styles.qualificationDetail}>
+                      Verified Credential
+                    </Text>
                   </View>
                 </View>
               ))}
@@ -373,7 +411,7 @@ const NurseProfile = () => {
         nurseSpecialization={nurse.specialization}
         hourlyRate={nurse.hourlyRate}
       />
-    </View >
+    </View>
   );
 };
 

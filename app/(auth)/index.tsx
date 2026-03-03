@@ -8,19 +8,27 @@ import { firebaseMessages } from "@/constant/messages";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useFormik } from "formik";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { object, string } from "yup";
 
 const { width, height } = Dimensions.get("window");
 
-let email_schema = object({
+const loginSchema = object({
   email: string()
     .required("Email is required")
     .email("Invalid email format")
@@ -31,14 +39,11 @@ let email_schema = object({
 });
 
 const index = () => {
-  const { login } = useAuthContext();
+  const { login, loginWithGoogle } = useAuthContext();
   const toast = useToast();
   const router = useRouter();
-  const [rememberMe, setRememberMe] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const REMEMBER_EMAIL_KEY = "remember_email";
-  const REMEMBER_FLAG_KEY = "remember_me";
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -66,22 +71,17 @@ const index = () => {
     ]).start();
   }, []);
 
+  // Email/password login
   const handleLogin = async (values: { email: string; password: string }) => {
     try {
       setIsSubmitting(true);
-      await login(values);
-      // persist or remove remembered email according to the toggle
-      try {
-        if (rememberMe) {
-          await AsyncStorage.setItem(REMEMBER_EMAIL_KEY, values.email || "");
-          await AsyncStorage.setItem(REMEMBER_FLAG_KEY, "true");
-        } else {
-          await AsyncStorage.removeItem(REMEMBER_EMAIL_KEY);
-          await AsyncStorage.setItem(REMEMBER_FLAG_KEY, "false");
-        }
-      } catch (e) {
-        // ignore storage errors
+      const result = await login(values);
+
+      if (!result || !result.success) {
+        // Error toast is already shown by login() inside useFirebaseAuth
+        return;
       }
+
       toast.show({
         type: firebaseMessages.loginSuccess.type as any,
         text1: firebaseMessages.loginSuccess.text1,
@@ -89,19 +89,43 @@ const index = () => {
       });
     } catch (error: any) {
       toast.show({
-        type: error.type || 'error',
-        text1: error.text1 || 'Login Failed',
-        text2: error.text2 || error.message || "Login failed. Please try again.",
+        type: "error",
+        text1: "Login Failed",
+        text2: error.message || "Something went wrong. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Google sign-in
+  const handleGoogleSignIn = async () => {
+    try {
+      setIsGoogleSubmitting(true);
+      const result = await loginWithGoogle();
+
+      if (result?.success) {
+        toast.show({
+          type: firebaseMessages.loginSuccess.type as any,
+          text1: firebaseMessages.loginSuccess.text1,
+          text2: firebaseMessages.loginSuccess.text2,
+        });
+      }
+    } catch (error: any) {
+      toast.show({
+        type: "error",
+        text1: "Sign-In Failed",
+        text2: error.message || "Something went wrong. Please try again.",
+      });
+    } finally {
+      setIsGoogleSubmitting(false);
+    }
+  };
+
   const formik = useFormik({
     initialValues: { email: "", password: "" },
     onSubmit: handleLogin,
-    validationSchema: email_schema,
+    validationSchema: loginSchema,
   });
 
   const {
@@ -114,23 +138,6 @@ const index = () => {
     dirty,
     handleSubmit,
   } = formik;
-
-  // Load stored remember-me state and saved email (if any)
-  useEffect(() => {
-    (async () => {
-      try {
-        const flag = await AsyncStorage.getItem(REMEMBER_FLAG_KEY);
-        const savedEmail = await AsyncStorage.getItem(REMEMBER_EMAIL_KEY);
-        if (flag === "true") setRememberMe(true);
-        if (savedEmail) {
-          // populate formik email field
-          formik.setFieldValue("email", savedEmail);
-        }
-      } catch (e) {
-        // ignore
-      }
-    })();
-  }, []);
 
   return (
     <View style={styles.container}>
@@ -153,7 +160,13 @@ const index = () => {
           showsVerticalScrollIndicator={false}
           enableOnAndroid={true}
         >
-          <FormCard animatedStyle={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }} style={styles.formCard}>
+          <FormCard
+            animatedStyle={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+            style={styles.formCard}
+          >
             <Text style={styles.welcomeText}>Welcome Back!</Text>
             <Text style={styles.subheadingStyle}>
               Login to continue your health journey
@@ -168,7 +181,9 @@ const index = () => {
                   onBlur={handleBlur("email")}
                   onChangeText={handleChange("email")}
                   value={values.email}
-                  error={touched.email && errors.email ? errors.email : undefined}
+                  error={
+                    touched.email && errors.email ? errors.email : undefined
+                  }
                   autoCapitalize="none"
                 />
               </View>
@@ -181,101 +196,95 @@ const index = () => {
                   onChangeText={handleChange("password")}
                   value={values.password}
                   error={
-                    touched.password && errors.password ? errors.password : undefined
+                    touched.password && errors.password
+                      ? errors.password
+                      : undefined
                   }
                 />
               </View>
 
-              <View style={styles.rememberMeContainer}>
-                <View style={styles.rememberMeRow}>
-                  <Switch
-                    value={rememberMe}
-                    onValueChange={async (val) => {
-                      setRememberMe(val);
-                      try {
-                        if (!val) {
-                          await AsyncStorage.removeItem(REMEMBER_EMAIL_KEY);
-                          await AsyncStorage.setItem(REMEMBER_FLAG_KEY, "false");
-                        } else {
-                          await AsyncStorage.setItem(REMEMBER_FLAG_KEY, "true");
-                          // save current email value (may be empty)
-                          await AsyncStorage.setItem(REMEMBER_EMAIL_KEY, values.email || "");
-                        }
-                      } catch (e) {
-                        // ignore storage errors
-                      }
-                    }}
-                    trackColor={{ false: "#D1D5DB", true: colors.primary + "80" }}
-                    thumbColor={rememberMe ? colors.primary : "#F3F4F6"}
-                  />
-                  <Text style={styles.rememberMeText}>Remember Me</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => router.push("/(auth)/forgot-password")}
-                >
-                  <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                style={styles.forgotPasswordBtn}
+                onPress={() => router.push("/(auth)/forgot-password")}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+              </TouchableOpacity>
             </View>
           </FormCard>
 
           <Animated.View style={{ opacity: fadeAnim }}>
+            {/* Login Button */}
             <AppButton
               onPress={() => handleSubmit()}
               disabled={!isValid || !dirty || isSubmitting}
-              containerStyle={[styles.loginButton, (!isValid || !dirty || isSubmitting) && styles.loginButtonDisabled]}
+              containerStyle={[
+                styles.loginButton,
+                (!isValid || !dirty || isSubmitting) &&
+                  styles.loginButtonDisabled,
+              ]}
               gradientColors={[colors.primary, "#00D68F"]}
             >
-              {isSubmitting && (
-                <ActivityIndicator color="#fff" size="small" style={{ marginRight: 8 }} />
-              )}
+              {isSubmitting ? (
+                <ActivityIndicator
+                  color="#fff"
+                  size="small"
+                  style={{ marginRight: 8 }}
+                />
+              ) : null}
               <Text style={styles.loginButtonText}>
                 {isSubmitting ? "Logging in..." : "Login"}
               </Text>
               {!isSubmitting && (
-                <Ionicons name="arrow-forward" size={20} color="#fff" style={{ marginLeft: 8 }} />
+                <Ionicons
+                  name="arrow-forward"
+                  size={20}
+                  color="#fff"
+                  style={{ marginLeft: 8 }}
+                />
               )}
             </AppButton>
 
-            {/* Divider with OR */}
+            {/* Divider */}
             <View style={styles.dividerContainer}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>Or continue with</Text>
               <View style={styles.dividerLine} />
             </View>
 
-            {/* Social Login Buttons */}
-            <View style={styles.socialContainer}>
-              <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-                <LinearGradient
-                  colors={["#fff", "#F8F8F8"]}
-                  style={styles.socialButtonInner}
-                >
-                  <Ionicons name="logo-google" size={24} color="#DB4437" />
-                </LinearGradient>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-                <LinearGradient
-                  colors={["#fff", "#F8F8F8"]}
-                  style={styles.socialButtonInner}
-                >
-                  <Ionicons name="logo-facebook" size={24} color="#4267B2" />
-                </LinearGradient>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-                <LinearGradient
-                  colors={["#fff", "#F8F8F8"]}
-                  style={styles.socialButtonInner}
-                >
-                  <Ionicons name="logo-apple" size={24} color="#000" />
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
+            {/* Google Sign-In Button */}
+            <TouchableOpacity
+              style={styles.googleButton}
+              activeOpacity={0.8}
+              onPress={handleGoogleSignIn}
+              disabled={isGoogleSubmitting}
+            >
+              <LinearGradient
+                colors={["#ffffff", "#F8F9FA"]}
+                style={styles.googleButtonInner}
+              >
+                {isGoogleSubmitting ? (
+                  <ActivityIndicator
+                    color={colors.primary}
+                    size="small"
+                    style={{ marginRight: 12 }}
+                  />
+                ) : (
+                  <Ionicons
+                    name="logo-google"
+                    size={22}
+                    color="#DB4437"
+                    style={{ marginRight: 12 }}
+                  />
+                )}
+                <Text style={styles.googleButtonText}>
+                  {isGoogleSubmitting ? "Signing in..." : "Sign in with Google"}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
 
+            {/* Sign Up Link */}
             <View style={styles.bottomTextStyle}>
-              <Text style={styles.bottomText}>
-                Don't have an account?{" "}
-              </Text>
+              <Text style={styles.bottomText}>Don't have an account? </Text>
               <TouchableOpacity onPress={() => router.push("/(auth)/sign-up")}>
                 <Text style={styles.signUpText}>Sign Up</Text>
               </TouchableOpacity>
@@ -306,7 +315,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: sizes.paddingHorizontal,
     paddingTop: 10,
     paddingBottom: 30,
-    justifyContent: "space-between",
   },
   formCard: {
     backgroundColor: colors.white,
@@ -337,28 +345,16 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   inputWrapper: {
-    marginBottom: 16,
+    marginBottom: 8,
   },
-  rememberMeContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 8,
-  },
-  rememberMeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  rememberMeText: {
-    fontFamily: Fonts.medium,
-    fontSize: 12,
-    color: colors.text,
+  forgotPasswordBtn: {
+    alignSelf: "flex-end",
+    marginTop: 4,
   },
   forgotPasswordText: {
     color: colors.primary,
     fontFamily: Fonts.semiBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   loginButton: {
     marginTop: 24,
@@ -374,13 +370,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     elevation: 2,
   },
-  loginButtonGradient: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-  },
   loginButtonText: {
     fontSize: 18,
     fontFamily: Fonts.bold,
@@ -390,7 +379,7 @@ const styles = StyleSheet.create({
   dividerContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: 28,
+    marginVertical: 24,
   },
   dividerLine: {
     flex: 1,
@@ -403,33 +392,33 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.gray,
   },
-  socialContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 20,
-    marginBottom: 16,
-  },
-  socialButton: {
-    width: 60,
-    height: 60,
+  googleButton: {
     borderRadius: 16,
     overflow: "hidden",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
   },
-  socialButtonInner: {
-    flex: 1,
-    justifyContent: "center",
+  googleButtonInner: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+    paddingHorizontal: 24,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#F0F0F0",
+    borderColor: "#E5E7EB",
+  },
+  googleButtonText: {
+    fontSize: 17,
+    fontFamily: Fonts.semiBold,
+    color: colors.text,
+    letterSpacing: 0.3,
   },
   bottomTextStyle: {
-    marginTop: 20,
+    marginTop: 24,
     marginBottom: 10,
     flexDirection: "row",
     justifyContent: "center",
