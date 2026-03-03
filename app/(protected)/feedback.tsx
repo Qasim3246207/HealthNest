@@ -2,7 +2,11 @@ import AppButton from "@/component/AppButton";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
-import FeedbackComplaintService, { FeedbackType, Rating } from "@/services/FeedbackComplaintService";
+import AppointmentService from "@/services/AppointmentService";
+import FeedbackComplaintService, {
+    FeedbackType,
+    Rating,
+} from "@/services/FeedbackComplaintService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -31,7 +35,7 @@ const FeedbackScreen = () => {
   }>();
 
   const [feedbackType, setFeedbackType] = useState<FeedbackType>(
-    (params.type as FeedbackType) || "general"
+    (params.type as FeedbackType) || "general",
   );
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
@@ -44,9 +48,62 @@ const FeedbackScreen = () => {
   });
   const [wouldRecommend, setWouldRecommend] = useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEligible, setIsEligible] = useState<boolean | null>(null); // null = loading
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+
+  // Check if user has a completed appointment before allowing feedback
+  useEffect(() => {
+    const checkEligibility = async () => {
+      if (!user) {
+        setIsEligible(false);
+        return;
+      }
+
+      try {
+        // If feedback targets a specific provider, check completed appointment with that provider
+        if (
+          params.targetId &&
+          params.type &&
+          ["nurse", "delivery", "lab"].includes(params.type)
+        ) {
+          const providerType = params.type as "nurse" | "delivery" | "lab";
+          const hasCompleted =
+            await AppointmentService.checkUserHasCompletedAppointment(
+              user.uid,
+              params.targetId,
+              providerType === "lab" ? "nurse" : providerType,
+            );
+          setIsEligible(hasCompleted);
+        } else if (
+          [
+            "appointment",
+            "nurse_visit",
+            "nurse",
+            "lab",
+            "delivery",
+            "lab_test",
+          ].includes(feedbackType)
+        ) {
+          // For provider-related feedback types, user must have at least one completed appointment
+          const hasAny =
+            await AppointmentService.checkUserHasAnyCompletedAppointment(
+              user.uid,
+            );
+          setIsEligible(hasAny);
+        } else {
+          // For "app" and "general" feedback, always eligible
+          setIsEligible(true);
+        }
+      } catch (error) {
+        console.error("Error checking feedback eligibility:", error);
+        setIsEligible(true); // fallback: allow
+      }
+    };
+
+    checkEligibility();
+  }, [user, params.targetId, params.type, feedbackType]);
 
   useEffect(() => {
     Animated.parallel([
@@ -63,15 +120,16 @@ const FeedbackScreen = () => {
     ]).start();
   }, []);
 
-  const feedbackTypes: { label: string; value: FeedbackType; icon: string }[] = [
-    { label: "Nurse", value: "nurse", icon: "medkit-outline" },
-    { label: "Lab Service", value: "lab", icon: "flask-outline" },
-    { label: "Delivery", value: "delivery", icon: "bicycle-outline" },
-    { label: "Appointment", value: "appointment", icon: "calendar-outline" },
-    { label: "Lab Test", value: "lab_test", icon: "document-text-outline" },
-    { label: "App Experience", value: "app", icon: "phone-portrait-outline" },
-    { label: "General", value: "general", icon: "chatbubble-outline" },
-  ];
+  const feedbackTypes: { label: string; value: FeedbackType; icon: string }[] =
+    [
+      { label: "Nurse", value: "nurse", icon: "medkit-outline" },
+      { label: "Lab Service", value: "lab", icon: "flask-outline" },
+      { label: "Delivery", value: "delivery", icon: "bicycle-outline" },
+      { label: "Appointment", value: "appointment", icon: "calendar-outline" },
+      { label: "Lab Test", value: "lab_test", icon: "document-text-outline" },
+      { label: "App Experience", value: "app", icon: "phone-portrait-outline" },
+      { label: "General", value: "general", icon: "chatbubble-outline" },
+    ];
 
   const ratingCategories = [
     { key: "overall", label: "Overall Experience", required: true },
@@ -104,6 +162,10 @@ const FeedbackScreen = () => {
   };
 
   const handleSubmit = async () => {
+    if (!isEligible) {
+      toast.error("You can only leave feedback after a completed appointment.");
+      return;
+    }
     if (rating.overall === 0) {
       toast.error("Please provide an overall rating");
       return;
@@ -121,7 +183,9 @@ const FeedbackScreen = () => {
     try {
       await FeedbackComplaintService.submitFeedback(
         user.uid,
-        user.firstname ? `${user.firstname} ${user.lastname || ""}`.trim() : "User",
+        user.firstname
+          ? `${user.firstname} ${user.lastname || ""}`.trim()
+          : "User",
         feedbackType,
         rating,
         comment.trim(),
@@ -131,7 +195,7 @@ const FeedbackScreen = () => {
           title: title.trim() || undefined,
           wouldRecommend: wouldRecommend ?? true,
           isPublic: true,
-        }
+        },
       );
 
       toast.success("Thank you for your feedback!");
@@ -155,7 +219,10 @@ const FeedbackScreen = () => {
         style={styles.headerGradient}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+          >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Share Feedback</Text>
@@ -168,14 +235,39 @@ const FeedbackScreen = () => {
           contentContainerStyle={styles.scrollContainer}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
             {/* Info Card */}
             <View style={styles.infoCard}>
               <Ionicons name="heart" size={24} color={colors.primary} />
               <Text style={styles.infoText}>
-                Your feedback helps us improve our services. We appreciate your time!
+                Your feedback helps us improve our services. We appreciate your
+                time!
               </Text>
             </View>
+
+            {/* Not eligible warning */}
+            {isEligible === false && (
+              <View style={styles.warningCard}>
+                <Ionicons name="alert-circle" size={24} color="#F57C00" />
+                <Text style={styles.warningText}>
+                  You can only leave feedback after completing an appointment or
+                  order. Please book and complete a service first.
+                </Text>
+              </View>
+            )}
+
+            {/* Loading eligibility check */}
+            {isEligible === null && (
+              <View style={styles.infoCard}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.infoText}>Checking eligibility...</Text>
+              </View>
+            )}
 
             {/* Feedback Type */}
             {!params.type && (
@@ -195,7 +287,11 @@ const FeedbackScreen = () => {
                       <Ionicons
                         name={type.icon as any}
                         size={18}
-                        color={feedbackType === type.value ? colors.white : colors.primary}
+                        color={
+                          feedbackType === type.value
+                            ? colors.white
+                            : colors.primary
+                        }
                       />
                       <Text
                         style={[
@@ -214,7 +310,11 @@ const FeedbackScreen = () => {
             {/* Target Info */}
             {params.targetName && (
               <View style={styles.targetCard}>
-                <Ionicons name="person-circle-outline" size={32} color={colors.primary} />
+                <Ionicons
+                  name="person-circle-outline"
+                  size={32}
+                  color={colors.primary}
+                />
                 <View>
                   <Text style={styles.targetLabel}>Rating for</Text>
                   <Text style={styles.targetName}>{params.targetName}</Text>
@@ -230,11 +330,13 @@ const FeedbackScreen = () => {
                   <View key={category.key} style={styles.ratingItem}>
                     <Text style={styles.ratingLabel}>
                       {category.label}
-                      {category.required && <Text style={styles.required}>*</Text>}
+                      {category.required && (
+                        <Text style={styles.required}>*</Text>
+                      )}
                     </Text>
                     {renderStars(
                       category.key as keyof Rating,
-                      rating[category.key as keyof Rating] || 0
+                      rating[category.key as keyof Rating] || 0,
                     )}
                   </View>
                 ))}
@@ -290,7 +392,9 @@ const FeedbackScreen = () => {
                   <Ionicons
                     name="thumbs-up"
                     size={24}
-                    color={wouldRecommend === true ? colors.white : colors.primary}
+                    color={
+                      wouldRecommend === true ? colors.white : colors.primary
+                    }
                   />
                   <Text
                     style={[
@@ -312,7 +416,9 @@ const FeedbackScreen = () => {
                   <Ionicons
                     name="thumbs-down"
                     size={24}
-                    color={wouldRecommend === false ? colors.white : colors.danger}
+                    color={
+                      wouldRecommend === false ? colors.white : colors.danger
+                    }
                   />
                   <Text
                     style={[
@@ -329,13 +435,26 @@ const FeedbackScreen = () => {
 
             {/* Submit Button */}
             <AppButton
-              title={isSubmitting ? "Submitting..." : "Submit Feedback"}
+              title={
+                isSubmitting
+                  ? "Submitting..."
+                  : isEligible === false
+                    ? "Complete an Appointment First"
+                    : "Submit Feedback"
+              }
               onPress={handleSubmit}
-              containerStyle={styles.submitButton}
-              disabled={isSubmitting}
+              containerStyle={[
+                styles.submitButton,
+                isEligible === false && { opacity: 0.5 },
+              ]}
+              disabled={isSubmitting || isEligible !== true}
             />
             {isSubmitting && (
-              <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 16 }} />
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={{ marginTop: 16 }}
+              />
             )}
           </Animated.View>
         </ScrollView>
@@ -399,6 +518,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: Fonts.regular,
     color: colors.black,
+    lineHeight: 20,
+  },
+  warningCard: {
+    flexDirection: "row",
+    backgroundColor: "#FFF3E0",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 24,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#FFE0B2",
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: Fonts.medium,
+    color: "#E65100",
     lineHeight: 20,
   },
   section: {
