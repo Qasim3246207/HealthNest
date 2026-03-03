@@ -12,7 +12,9 @@ import {
     ScrollView,
     StatusBar,
     StyleSheet,
-    Text, TouchableOpacity, View
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -42,14 +44,15 @@ const LabDashboard = () => {
     return user?.additionalInfo as LabInfo | undefined;
   }, [user]);
 
-  const fullName = `${user?.firstname || ''} ${user?.lastname || ''}`.trim() || 'Lab Admin';
+  const fullName =
+    `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "Lab Admin";
 
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       <LinearGradient
-        colors={[colors.primary, '#00B976', '#00D68F']}
+        colors={[colors.primary, "#00B976", "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -61,8 +64,14 @@ const LabDashboard = () => {
           avatar={labInfo?.profileImage}
           whiteText={true}
           rightAction={
-            <TouchableOpacity onPress={() => router.push("/(protected)/notifications") }>
-              <Ionicons name="notifications-outline" size={22} color={colors.white} />
+            <TouchableOpacity
+              onPress={() => router.push("/(lab)/notifications")}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={22}
+                color={colors.white}
+              />
             </TouchableOpacity>
           }
         />
@@ -74,8 +83,12 @@ const LabDashboard = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
             {/* Stats Grid - Appointment Stats */}
             <View style={styles.statsContainer}>
               <DashboardStatCard
@@ -133,7 +146,6 @@ const LabDashboard = () => {
                 onPress={() => router.push("/(lab)/edit-profile")}
               />
             </View>
-
           </Animated.View>
         </ScrollView>
       </SafeAreaView>
@@ -158,25 +170,25 @@ const styles = StyleSheet.create({
   },
 
   headerContent: {
-    width: '100%',
+    width: "100%",
   },
 
   headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
     marginBottom: 12,
   },
   headerRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
 
   welcomeText: {
     fontSize: 14,
     fontFamily: Fonts.regular,
-    color: 'rgba(255,255,255,0.8)',
+    color: "rgba(255,255,255,0.8)",
   },
 
   nameText: {
@@ -191,27 +203,27 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     backgroundColor: colors.white,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   headerNotify: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(255,255,255,0.08)",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   labBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginBottom: 16,
     gap: 6,
   },
@@ -223,9 +235,9 @@ const styles = StyleSheet.create({
   },
 
   headerStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.15)",
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -233,9 +245,9 @@ const styles = StyleSheet.create({
 
   headerStatItem: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
   },
 
@@ -248,13 +260,13 @@ const styles = StyleSheet.create({
   headerStatDivider: {
     width: 1,
     height: 24,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: "rgba(255,255,255,0.3)",
     marginHorizontal: 8,
   },
 
   contentContainer: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: "#F8F9FA",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     marginTop: -10,
@@ -267,15 +279,15 @@ const styles = StyleSheet.create({
   },
 
   statsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
     marginBottom: 24,
     gap: 12,
   },
 
   statCardHalf: {
-    width: '48%',
+    width: "48%",
   },
 
   sectionTitle: {
@@ -294,14 +306,14 @@ const styles = StyleSheet.create({
   },
 
   infoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: colors.white,
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -311,8 +323,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 14,
   },
 

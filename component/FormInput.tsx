@@ -2,14 +2,14 @@ import { appStyles, colors, Fonts } from "@/constant/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
-  Animated,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  TouchableOpacity,
-  View,
-  ViewStyle,
+    Animated,
+    StyleSheet,
+    Text,
+    TextInput,
+    TextInputProps,
+    TouchableOpacity,
+    View,
+    ViewStyle,
 } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { SvgProps } from "react-native-svg";
@@ -46,6 +46,7 @@ const FormInput: React.FC<FormInputProps> = ({
   onDropdownChange,
   labelField = "label",
   valueField = "value",
+  editable = true,
   ...rest
 }) => {
   const [showPassword, setShowPassword] = React.useState(false);
@@ -106,10 +107,11 @@ const FormInput: React.FC<FormInputProps> = ({
             borderColor: error
               ? colors.danger
               : value
-              ? colors.primary
-              : colors.white,
+                ? colors.primary
+                : colors.white,
             borderWidth: 1,
             transform: [{ translateX: shakeAnimation }],
+            opacity: editable ? 1 : 0.6,
           },
           multiline && styles.multilineContainer,
           textStyle,
@@ -146,13 +148,13 @@ const FormInput: React.FC<FormInputProps> = ({
               }}
               activeColor={colors.lightGreen}
               renderRightIcon={() =>
-                RightIcon ? (
-                  typeof RightIcon === "function" ? (
-                    <RightIcon width={20} height={20} />
-                  ) : (
-                    RightIcon
-                  )
-                ) as React.ReactElement : null
+                RightIcon
+                  ? ((typeof RightIcon === "function" ? (
+                      <RightIcon width={20} height={20} />
+                    ) : (
+                      RightIcon
+                    )) as React.ReactElement)
+                  : null
               }
             />
           ) : (
@@ -160,7 +162,7 @@ const FormInput: React.FC<FormInputProps> = ({
               style={{
                 flex: 1,
                 marginLeft: LeftIcon ? 8 : 0,
-                color: colors.primary,
+                color: editable ? colors.primary : colors.gray,
                 fontFamily: Fonts.regular,
                 textAlignVertical: multiline ? "top" : "center",
                 paddingTop: multiline ? 8 : 0,
@@ -169,6 +171,8 @@ const FormInput: React.FC<FormInputProps> = ({
               secureTextEntry={isPassword && !showPassword}
               value={value}
               multiline={multiline}
+              editable={editable}
+              pointerEvents={editable ? "auto" : "none"}
               {...rest}
             />
           )}

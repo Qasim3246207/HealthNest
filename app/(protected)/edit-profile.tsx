@@ -10,7 +10,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useFormik } from "formik";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Animated,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
@@ -20,7 +28,10 @@ const profileSchema = Yup.object({
   email: Yup.string().required("Email is required").email("Invalid email"),
   phone: Yup.string()
     .required("Phone number is required")
-    .matches(/^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/, "Invalid phone number"),
+    .matches(
+      /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/,
+      "Invalid phone number",
+    ),
   emergencyContact: Yup.string().required("Emergency contact is required"),
   bloodGroup: Yup.string().required("Blood group is required"),
 });
@@ -30,10 +41,10 @@ const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const EditProfile = () => {
   const router = useRouter();
   const toast = useToast();
-  const { user, saveAdditionalInfo } = useAuthContext();
+  const { user, saveAdditionalInfo, updateProfile } = useAuthContext();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedBloodGroup, setSelectedBloodGroup] = useState(
-    (user?.additionalInfo as PatientInfo)?.bloodGroup || ""
+    (user?.additionalInfo as PatientInfo)?.bloodGroup || "",
   );
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -56,7 +67,7 @@ const EditProfile = () => {
   const patientInfo = user?.additionalInfo as PatientInfo | undefined;
 
   const [profileImage, setProfileImage] = useState<string | null>(
-    patientInfo?.profileImage || null
+    patientInfo?.profileImage || null,
   );
   const [location, setLocation] = useState<LocationData | null>(
     patientInfo?.address
@@ -66,12 +77,13 @@ const EditProfile = () => {
           latitude: (patientInfo as any)?.coordinates?.latitude,
           longitude: (patientInfo as any)?.coordinates?.longitude,
         }
-      : null
+      : null,
   );
 
   const formik = useFormik({
     initialValues: {
-      fullName: `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "User",
+      fullName:
+        `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "User",
       email: user?.email || "",
       phone: user?.phoneNumber || "",
       emergencyContact: patientInfo?.emergencyContact || "",
@@ -81,18 +93,35 @@ const EditProfile = () => {
     onSubmit: async (values) => {
       try {
         setIsSubmitting(true);
+
+        // Split fullName into firstname and lastname
+        const nameParts = values.fullName.trim().split(/\s+/);
+        const firstname = nameParts[0] || "";
+        const lastname = nameParts.slice(1).join(" ") || "";
+
+        // Update basic profile fields (name, phone) in Firebase
+        await updateProfile({
+          firstname,
+          lastname,
+          phoneNumber: values.phone,
+        });
+
+        // Update additional/role-specific info in Firebase
         await saveAdditionalInfo({
           address: location?.address || "",
           city: location?.city || "",
-          coordinates: location?.latitude && location?.longitude ? {
-            latitude: location.latitude,
-            longitude: location.longitude,
-          } : null,
+          coordinates:
+            location?.latitude && location?.longitude
+              ? {
+                  latitude: location.latitude,
+                  longitude: location.longitude,
+                }
+              : null,
           emergencyContact: values.emergencyContact,
           bloodGroup: selectedBloodGroup || values.bloodGroup,
           profileImage: profileImage,
         } as PatientInfo);
-        
+
         toast.show({
           type: "success",
           text1: "Profile Updated",
@@ -117,16 +146,19 @@ const EditProfile = () => {
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-      
+
       {/* Premium Gradient Header */}
       <LinearGradient
-        colors={[colors.primary, '#00C853']}
+        colors={[colors.primary, "#00C853"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+          >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Edit Profile</Text>
@@ -142,7 +174,12 @@ const EditProfile = () => {
           showsVerticalScrollIndicator={false}
           enableOnAndroid={true}
         >
-          <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
             {/* Profile Image */}
             <View style={styles.imageContainer}>
               <ProfileImagePicker
@@ -159,10 +196,18 @@ const EditProfile = () => {
                 onChangeText={handleChange("fullName")}
                 onBlur={handleBlur("fullName")}
                 placeholder="Full Name"
-                editable={false}
-                LeftIcon={() => <Ionicons name="person-outline" size={20} color={colors.gray} />}
+                keyboardType="default"
+                LeftIcon={() => (
+                  <Ionicons
+                    name="person-outline"
+                    size={20}
+                    color={colors.gray}
+                  />
+                )}
                 error={
-                  touched.fullName && errors.fullName ? errors.fullName : undefined
+                  touched.fullName && errors.fullName
+                    ? errors.fullName
+                    : undefined
                 }
               />
 
@@ -172,8 +217,9 @@ const EditProfile = () => {
                 onBlur={handleBlur("email")}
                 placeholder="Email"
                 keyboardType="email-address"
-                editable={false}
-                LeftIcon={() => <Ionicons name="mail-outline" size={20} color={colors.gray} />}
+                LeftIcon={() => (
+                  <Ionicons name="mail-outline" size={20} color={colors.gray} />
+                )}
                 error={touched.email && errors.email ? errors.email : undefined}
               />
 
@@ -183,67 +229,80 @@ const EditProfile = () => {
                 onBlur={handleBlur("phone")}
                 placeholder="Phone Number"
                 keyboardType="phone-pad"
-                editable={false}
-                LeftIcon={() => <Ionicons name="call-outline" size={20} color={colors.gray} />}
+                LeftIcon={() => (
+                  <Ionicons name="call-outline" size={20} color={colors.gray} />
+                )}
                 error={touched.phone && errors.phone ? errors.phone : undefined}
               />
 
-          {/* Location Picker */}
-          <LocationPicker
-            label="Home Address"
-            value={location || undefined}
-            onLocationSelect={setLocation}
-            placeholder="Select your home address"
-          />
+              {/* Location Picker */}
+              <LocationPicker
+                label="Home Address"
+                value={location || undefined}
+                onLocationSelect={setLocation}
+                placeholder="Select your home address"
+              />
 
-          <FormInput
-            value={values.emergencyContact}
-            onChangeText={handleChange("emergencyContact")}
-            onBlur={handleBlur("emergencyContact")}
-            placeholder="Emergency Contact"
-            keyboardType="phone-pad"
-            LeftIcon={() => <Ionicons name="call-outline" size={20} color={colors.gray} />}
-            error={touched.emergencyContact && errors.emergencyContact ? errors.emergencyContact : undefined}
-          />
+              <FormInput
+                value={values.emergencyContact}
+                onChangeText={handleChange("emergencyContact")}
+                onBlur={handleBlur("emergencyContact")}
+                placeholder="Emergency Contact"
+                keyboardType="phone-pad"
+                LeftIcon={() => (
+                  <Ionicons name="call-outline" size={20} color={colors.gray} />
+                )}
+                error={
+                  touched.emergencyContact && errors.emergencyContact
+                    ? errors.emergencyContact
+                    : undefined
+                }
+              />
 
-          {/* Blood Group Selection */}
-          <View style={styles.selectContainer}>
-            <Text style={styles.selectLabel}>Blood Group</Text>
-            <View style={styles.optionsRow}>
-              {bloodGroups.map((group) => (
-                <TouchableOpacity
-                  key={group}
-                  style={[
-                    styles.optionChip,
-                    selectedBloodGroup === group && styles.optionChipSelected,
-                  ]}
-                  onPress={() => setSelectedBloodGroup(group)}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      selectedBloodGroup === group && styles.optionTextSelected,
-                    ]}
-                  >
-                    {group}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {/* Blood Group Selection */}
+              <View style={styles.selectContainer}>
+                <Text style={styles.selectLabel}>Blood Group</Text>
+                <View style={styles.optionsRow}>
+                  {bloodGroups.map((group) => (
+                    <TouchableOpacity
+                      key={group}
+                      style={[
+                        styles.optionChip,
+                        selectedBloodGroup === group &&
+                          styles.optionChipSelected,
+                      ]}
+                      onPress={() => setSelectedBloodGroup(group)}
+                    >
+                      <Text
+                        style={[
+                          styles.optionText,
+                          selectedBloodGroup === group &&
+                            styles.optionTextSelected,
+                        ]}
+                      >
+                        {group}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
             </View>
-          </View>
-        </View>
 
-        {/* Update Button */}
-        <AppButton
-          title={isSubmitting ? "Updating..." : "Update Profile"}
-          containerStyle={{ marginTop: 32 }}
-          onPress={handleSubmit}
-          disabled={isSubmitting}
-        >
-          {isSubmitting && (
-            <ActivityIndicator color="#fff" size="small" style={{ marginRight: 8 }} />
-          )}
-        </AppButton>
+            {/* Update Button */}
+            <AppButton
+              title={isSubmitting ? "Updating..." : "Update Profile"}
+              containerStyle={{ marginTop: 32 }}
+              onPress={handleSubmit}
+              disabled={isSubmitting}
+            >
+              {isSubmitting && (
+                <ActivityIndicator
+                  color="#fff"
+                  size="small"
+                  style={{ marginRight: 8 }}
+                />
+              )}
+            </AppButton>
           </Animated.View>
         </KeyboardAwareScrollView>
       </SafeAreaView>
@@ -266,18 +325,18 @@ const styles = StyleSheet.create({
   },
 
   headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   backButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   headerTitle: {
@@ -288,7 +347,7 @@ const styles = StyleSheet.create({
 
   contentContainer: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: "#F8F9FA",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
   },

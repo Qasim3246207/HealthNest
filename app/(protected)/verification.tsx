@@ -1,8 +1,11 @@
 import AppButton from "@/component/AppButton";
+import LoadingScreen from "@/component/LoadingScreen";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
-import VerificationService, { UserVerification } from "@/services/VerificationService";
+import VerificationService, {
+    UserVerification,
+} from "@/services/VerificationService";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -28,26 +31,31 @@ const VerificationScreen = () => {
   const router = useRouter();
   const toast = useToast();
   const { user } = useAuthContext();
-  
+
   const [idFrontImage, setIdFrontImage] = useState<string | null>(null);
   const [idBackImage, setIdBackImage] = useState<string | null>(null);
   const [selfieImage, setSelfieImage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [existingVerification, setExistingVerification] = useState<UserVerification | null>(null);
+  const [existingVerification, setExistingVerification] =
+    useState<UserVerification | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-  
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
   // Helper functions to get document URLs from documents array
-  const getDocumentUrl = (verification: UserVerification | null, type: string): string | undefined => {
+  const getDocumentUrl = (
+    verification: UserVerification | null,
+    type: string,
+  ): string | undefined => {
     if (!verification?.documents) return undefined;
-    const doc = verification.documents.find(d => d.type === type);
+    const doc = verification.documents.find((d) => d.type === type);
     return doc?.imageUrl;
   };
 
-  const getIdFrontUrl = () => getDocumentUrl(existingVerification, "cnic_front");
+  const getIdFrontUrl = () =>
+    getDocumentUrl(existingVerification, "cnic_front");
   const getIdBackUrl = () => getDocumentUrl(existingVerification, "cnic_back");
   const getSelfieUrl = () => getDocumentUrl(existingVerification, "selfie");
 
@@ -69,13 +77,13 @@ const VerificationScreen = () => {
   // Check for existing verification
   useEffect(() => {
     if (!user) return;
-    
+
     const unsubscribe = VerificationService.listenToUserVerification(
       user.uid,
       (verification) => {
         setExistingVerification(verification);
         setIsLoading(false);
-      }
+      },
     );
 
     return () => unsubscribe();
@@ -91,7 +99,7 @@ const VerificationScreen = () => {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
@@ -111,7 +119,7 @@ const VerificationScreen = () => {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [16, 10],
       quality: 0.8,
@@ -148,15 +156,19 @@ const VerificationScreen = () => {
     try {
       await VerificationService.submitVerification(
         user.uid,
-        user.firstname ? `${user.firstname} ${user.lastname || ""}`.trim() : "User",
+        user.firstname
+          ? `${user.firstname} ${user.lastname || ""}`.trim()
+          : "User",
         user.email || "",
         user.phoneNumber || "",
         idFrontImage,
         idBackImage,
-        selfieImage
+        selfieImage,
       );
 
-      toast.success("Verification submitted successfully. Our team will review it shortly.");
+      toast.success(
+        "Verification submitted successfully. Our team will review it shortly.",
+      );
     } catch (error) {
       console.error("Error submitting verification:", error);
       toast.error("Failed to submit verification. Please try again.");
@@ -167,27 +179,37 @@ const VerificationScreen = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "approved": return "#4CAF50";
-      case "rejected": return "#F44336";
-      case "pending": return "#FF9800";
-      default: return colors.gray;
+      case "approved":
+        return "#4CAF50";
+      case "rejected":
+        return "#F44336";
+      case "pending":
+        return "#FF9800";
+      default:
+        return colors.gray;
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "approved": return "checkmark-circle";
-      case "rejected": return "close-circle";
-      case "pending": return "time";
-      default: return "help-circle";
+      case "approved":
+        return "checkmark-circle";
+      case "rejected":
+        return "close-circle";
+      case "pending":
+        return "time";
+      default:
+        return "help-circle";
     }
   };
 
   if (isLoading) {
     return (
-      <View style={[styles.mainContainer, styles.centerContent]}>
-        <ActivityIndicator size="large" color={colors.white} />
-      </View>
+      <LoadingScreen
+        icon="shield-checkmark"
+        message="Loading verification status..."
+        color={colors.primary}
+      />
     );
   }
 
@@ -196,15 +218,18 @@ const VerificationScreen = () => {
     return (
       <View style={styles.mainContainer}>
         <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        
+
         <LinearGradient
-          colors={[colors.primary, '#00C853']}
+          colors={[colors.primary, "#00C853"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.headerGradient}
         >
           <View style={styles.headerContent}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+            >
               <Ionicons name="arrow-back" size={24} color={colors.white} />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Verification Status</Text>
@@ -215,29 +240,42 @@ const VerificationScreen = () => {
         <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
           <ScrollView contentContainerStyle={styles.statusContainer}>
             {/* Status Card */}
-            <View style={[styles.statusCard, { borderColor: getStatusColor(existingVerification.status) }]}>
+            <View
+              style={[
+                styles.statusCard,
+                { borderColor: getStatusColor(existingVerification.status) },
+              ]}
+            >
               <Ionicons
                 name={getStatusIcon(existingVerification.status) as any}
                 size={64}
                 color={getStatusColor(existingVerification.status)}
               />
-              <Text style={[styles.statusTitle, { color: getStatusColor(existingVerification.status) }]}>
+              <Text
+                style={[
+                  styles.statusTitle,
+                  { color: getStatusColor(existingVerification.status) },
+                ]}
+              >
                 {existingVerification.status.toUpperCase()}
               </Text>
               <Text style={styles.statusDescription}>
                 {existingVerification.status === "pending"
                   ? "Your verification is being reviewed by our team."
                   : existingVerification.status === "approved"
-                  ? "Your identity has been verified successfully!"
-                  : "Your verification was rejected."}
+                    ? "Your identity has been verified successfully!"
+                    : "Your verification was rejected."}
               </Text>
 
-              {existingVerification.status === "rejected" && existingVerification.rejectionReason && (
-                <View style={styles.rejectionBox}>
-                  <Text style={styles.rejectionLabel}>Reason:</Text>
-                  <Text style={styles.rejectionText}>{existingVerification.rejectionReason}</Text>
-                </View>
-              )}
+              {existingVerification.status === "rejected" &&
+                existingVerification.rejectionReason && (
+                  <View style={styles.rejectionBox}>
+                    <Text style={styles.rejectionLabel}>Reason:</Text>
+                    <Text style={styles.rejectionText}>
+                      {existingVerification.rejectionReason}
+                    </Text>
+                  </View>
+                )}
             </View>
 
             {/* Submitted Documents */}
@@ -249,7 +287,10 @@ const VerificationScreen = () => {
                     style={styles.documentPreview}
                     onPress={() => setPreviewImage(getIdFrontUrl() || null)}
                   >
-                    <Image source={{ uri: getIdFrontUrl() }} style={styles.documentImage} />
+                    <Image
+                      source={{ uri: getIdFrontUrl() }}
+                      style={styles.documentImage}
+                    />
                     <Text style={styles.documentLabel}>ID Front</Text>
                   </TouchableOpacity>
                 )}
@@ -258,7 +299,10 @@ const VerificationScreen = () => {
                     style={styles.documentPreview}
                     onPress={() => setPreviewImage(getIdBackUrl() || null)}
                   >
-                    <Image source={{ uri: getIdBackUrl() }} style={styles.documentImage} />
+                    <Image
+                      source={{ uri: getIdBackUrl() }}
+                      style={styles.documentImage}
+                    />
                     <Text style={styles.documentLabel}>ID Back</Text>
                   </TouchableOpacity>
                 )}
@@ -267,7 +311,10 @@ const VerificationScreen = () => {
                     style={styles.documentPreview}
                     onPress={() => setPreviewImage(getSelfieUrl() || null)}
                   >
-                    <Image source={{ uri: getSelfieUrl() }} style={styles.documentImage} />
+                    <Image
+                      source={{ uri: getSelfieUrl() }}
+                      style={styles.documentImage}
+                    />
                     <Text style={styles.documentLabel}>Selfie</Text>
                   </TouchableOpacity>
                 )}
@@ -278,7 +325,8 @@ const VerificationScreen = () => {
             <View style={styles.infoRow}>
               <Ionicons name="calendar-outline" size={20} color={colors.gray} />
               <Text style={styles.infoText}>
-                Submitted: {existingVerification.createdAt.toDate().toLocaleDateString()}
+                Submitted:{" "}
+                {existingVerification.createdAt.toDate().toLocaleDateString()}
               </Text>
             </View>
 
@@ -300,11 +348,18 @@ const VerificationScreen = () => {
         {/* Image Preview Modal */}
         <Modal visible={!!previewImage} transparent animationType="fade">
           <View style={styles.previewModal}>
-            <TouchableOpacity style={styles.closePreview} onPress={() => setPreviewImage(null)}>
+            <TouchableOpacity
+              style={styles.closePreview}
+              onPress={() => setPreviewImage(null)}
+            >
               <Ionicons name="close-circle" size={40} color={colors.white} />
             </TouchableOpacity>
             {previewImage && (
-              <Image source={{ uri: previewImage }} style={styles.previewImage} resizeMode="contain" />
+              <Image
+                source={{ uri: previewImage }}
+                style={styles.previewImage}
+                resizeMode="contain"
+              />
             )}
           </View>
         </Modal>
@@ -315,15 +370,18 @@ const VerificationScreen = () => {
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-      
+
       <LinearGradient
-        colors={[colors.primary, '#00C853']}
+        colors={[colors.primary, "#00C853"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
       >
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+          >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Identity Verification</Text>
@@ -336,13 +394,22 @@ const VerificationScreen = () => {
           contentContainerStyle={styles.scrollContainer}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
             {/* Info Card */}
             <View style={styles.infoCard}>
-              <Ionicons name="shield-checkmark" size={24} color={colors.primary} />
+              <Ionicons
+                name="shield-checkmark"
+                size={24}
+                color={colors.primary}
+              />
               <Text style={styles.infoText}>
-                Verify your identity to access all features. Upload your ID card photos
-                and take a selfie for face matching.
+                Verify your identity to access all features. Upload your ID card
+                photos and take a selfie for face matching.
               </Text>
             </View>
 
@@ -355,15 +422,27 @@ const VerificationScreen = () => {
                 <Text style={styles.stepTitle}>ID Card Front Side</Text>
               </View>
               <TouchableOpacity
-                style={[styles.uploadBox, idFrontImage && styles.uploadBoxFilled]}
+                style={[
+                  styles.uploadBox,
+                  idFrontImage && styles.uploadBoxFilled,
+                ]}
                 onPress={() => pickImage("idFront")}
               >
                 {idFrontImage ? (
-                  <Image source={{ uri: idFrontImage }} style={styles.uploadedImage} />
+                  <Image
+                    source={{ uri: idFrontImage }}
+                    style={styles.uploadedImage}
+                  />
                 ) : (
                   <>
-                    <Ionicons name="card-outline" size={48} color={colors.gray} />
-                    <Text style={styles.uploadText}>Tap to upload front of ID</Text>
+                    <Ionicons
+                      name="card-outline"
+                      size={48}
+                      color={colors.gray}
+                    />
+                    <Text style={styles.uploadText}>
+                      Tap to upload front of ID
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -372,7 +451,11 @@ const VerificationScreen = () => {
                   style={styles.removeButton}
                   onPress={() => setIdFrontImage(null)}
                 >
-                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={colors.danger}
+                  />
                   <Text style={styles.removeText}>Remove</Text>
                 </TouchableOpacity>
               )}
@@ -387,15 +470,27 @@ const VerificationScreen = () => {
                 <Text style={styles.stepTitle}>ID Card Back Side</Text>
               </View>
               <TouchableOpacity
-                style={[styles.uploadBox, idBackImage && styles.uploadBoxFilled]}
+                style={[
+                  styles.uploadBox,
+                  idBackImage && styles.uploadBoxFilled,
+                ]}
                 onPress={() => pickImage("idBack")}
               >
                 {idBackImage ? (
-                  <Image source={{ uri: idBackImage }} style={styles.uploadedImage} />
+                  <Image
+                    source={{ uri: idBackImage }}
+                    style={styles.uploadedImage}
+                  />
                 ) : (
                   <>
-                    <Ionicons name="card-outline" size={48} color={colors.gray} />
-                    <Text style={styles.uploadText}>Tap to upload back of ID</Text>
+                    <Ionicons
+                      name="card-outline"
+                      size={48}
+                      color={colors.gray}
+                    />
+                    <Text style={styles.uploadText}>
+                      Tap to upload back of ID
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -404,7 +499,11 @@ const VerificationScreen = () => {
                   style={styles.removeButton}
                   onPress={() => setIdBackImage(null)}
                 >
-                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={colors.danger}
+                  />
                   <Text style={styles.removeText}>Remove</Text>
                 </TouchableOpacity>
               )}
@@ -419,16 +518,29 @@ const VerificationScreen = () => {
                 <Text style={styles.stepTitle}>Take a Selfie</Text>
               </View>
               <TouchableOpacity
-                style={[styles.uploadBox, styles.selfieBox, selfieImage && styles.uploadBoxFilled]}
+                style={[
+                  styles.uploadBox,
+                  styles.selfieBox,
+                  selfieImage && styles.uploadBoxFilled,
+                ]}
                 onPress={() => pickImage("selfie")}
               >
                 {selfieImage ? (
-                  <Image source={{ uri: selfieImage }} style={styles.selfieImage} />
+                  <Image
+                    source={{ uri: selfieImage }}
+                    style={styles.selfieImage}
+                  />
                 ) : (
                   <>
-                    <Ionicons name="camera-outline" size={48} color={colors.gray} />
+                    <Ionicons
+                      name="camera-outline"
+                      size={48}
+                      color={colors.gray}
+                    />
                     <Text style={styles.uploadText}>Tap to take a selfie</Text>
-                    <Text style={styles.uploadHint}>Camera will open for real-time photo</Text>
+                    <Text style={styles.uploadHint}>
+                      Camera will open for real-time photo
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -437,7 +549,11 @@ const VerificationScreen = () => {
                   style={styles.removeButton}
                   onPress={() => setSelfieImage(null)}
                 >
-                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={colors.danger}
+                  />
                   <Text style={styles.removeText}>Retake</Text>
                 </TouchableOpacity>
               )}
@@ -447,25 +563,41 @@ const VerificationScreen = () => {
             <View style={styles.guidelinesCard}>
               <Text style={styles.guidelinesTitle}>📋 Requirements</Text>
               <View style={styles.guidelineItem}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={colors.primary}
+                />
                 <Text style={styles.guidelineText}>
                   ID card must be valid and not expired
                 </Text>
               </View>
               <View style={styles.guidelineItem}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={colors.primary}
+                />
                 <Text style={styles.guidelineText}>
                   All details must be clearly visible
                 </Text>
               </View>
               <View style={styles.guidelineItem}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={colors.primary}
+                />
                 <Text style={styles.guidelineText}>
                   Selfie must match the ID photo
                 </Text>
               </View>
               <View style={styles.guidelineItem}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={colors.primary}
+                />
                 <Text style={styles.guidelineText}>
                   Good lighting, no blurry images
                 </Text>
@@ -477,10 +609,16 @@ const VerificationScreen = () => {
               title={isSubmitting ? "Submitting..." : "Submit for Verification"}
               onPress={handleSubmit}
               containerStyle={styles.submitButton}
-              disabled={isSubmitting || !idFrontImage || !idBackImage || !selfieImage}
+              disabled={
+                isSubmitting || !idFrontImage || !idBackImage || !selfieImage
+              }
             />
             {isSubmitting && (
-              <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 16 }} />
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={{ marginTop: 16 }}
+              />
             )}
           </Animated.View>
         </ScrollView>

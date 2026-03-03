@@ -46,7 +46,9 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [manualAddress, setManualAddress] = useState(value?.address || "");
   const [manualCity, setManualCity] = useState(value?.city || "");
-  const [detectedLocation, setDetectedLocation] = useState<LocationData | null>(null);
+  const [detectedLocation, setDetectedLocation] = useState<LocationData | null>(
+    null,
+  );
   const [permissionModalVisible, setPermissionModalVisible] = useState(false);
 
   useEffect(() => {
@@ -62,8 +64,9 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
       setIsLoading(true);
 
       // Check existing permission first
-      const { status: existingStatus } = await Location.getForegroundPermissionsAsync();
-      
+      const { status: existingStatus } =
+        await Location.getForegroundPermissionsAsync();
+
       if (existingStatus !== "granted") {
         // Request permission
         const { status } = await Location.requestForegroundPermissionsAsync();
@@ -98,12 +101,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           .join(", ");
 
         const city = result.city || result.subregion || result.region || "";
-        const fullAddress = [
-          address,
-          city,
-          result.region,
-          result.country,
-        ]
+        const fullAddress = [address, city, result.region, result.country]
           .filter(Boolean)
           .join(", ");
 
@@ -129,22 +127,30 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
   // Open location in maps app
   const openInMaps = () => {
-    if (detectedLocation?.latitude && detectedLocation?.longitude) {
-      const lat = detectedLocation.latitude;
-      const lng = detectedLocation.longitude;
-      const label = encodeURIComponent(detectedLocation.address);
-      
+    const lat = detectedLocation?.latitude || value?.latitude;
+    const lng = detectedLocation?.longitude || value?.longitude;
+    const addr = detectedLocation?.address || value?.address || "";
+
+    if (lat && lng) {
+      const label = encodeURIComponent(addr);
+
       const url = Platform.select({
         ios: `maps:0,0?q=${label}@${lat},${lng}`,
         android: `geo:${lat},${lng}?q=${lat},${lng}(${label})`,
       });
-      
+
       if (url) {
         Linking.openURL(url).catch(() => {
           // Fallback to Google Maps web
           Linking.openURL(`https://www.google.com/maps?q=${lat},${lng}`);
         });
       }
+    } else if (addr) {
+      // No coordinates, open Google Maps with address search
+      const encoded = encodeURIComponent(addr);
+      Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${encoded}`,
+      );
     }
   };
 
@@ -164,7 +170,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
       city: manualCity.trim(),
       latitude: detectedLocation?.latitude,
       longitude: detectedLocation?.longitude,
-      fullAddress: detectedLocation?.fullAddress || `${manualAddress}, ${manualCity}`,
+      fullAddress:
+        detectedLocation?.fullAddress || `${manualAddress}, ${manualCity}`,
     };
 
     onLocationSelect(locationData);
@@ -185,15 +192,25 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           <Ionicons name="location-outline" size={20} color={colors.gray} />
         </View>
         <Text
-          style={[
-            styles.inputText,
-            !value?.address && styles.placeholderText,
-          ]}
+          style={[styles.inputText, !value?.address && styles.placeholderText]}
           numberOfLines={1}
         >
           {value?.address ? `${value.address}, ${value.city}` : placeholder}
         </Text>
-        <Ionicons name="chevron-forward" size={20} color={colors.gray} />
+        {value?.address ? (
+          <TouchableOpacity
+            onPress={(e) => {
+              e.stopPropagation();
+              openInMaps();
+            }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.mapIconBtn}
+          >
+            <Ionicons name="map-outline" size={20} color={colors.primary} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="chevron-forward" size={20} color={colors.gray} />
+        )}
       </TouchableOpacity>
       {error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -251,7 +268,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                     Auto-detect your address using GPS
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={colors.primary}
+                />
               </LinearGradient>
             </TouchableOpacity>
 
@@ -282,7 +303,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>City *</Text>
               <View style={styles.textInputContainer}>
-                <Ionicons name="business-outline" size={20} color={colors.gray} />
+                <Ionicons
+                  name="business-outline"
+                  size={20}
+                  color={colors.gray}
+                />
                 <TextInput
                   style={styles.textInput}
                   placeholder="Enter your city"
@@ -297,7 +322,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             {detectedLocation && (
               <View style={styles.detectedContainer}>
                 <View style={styles.detectedHeader}>
-                  <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={20}
+                    color={colors.primary}
+                  />
                   <Text style={styles.detectedTitle}>Location Detected</Text>
                 </View>
                 <Text style={styles.detectedAddress}>
@@ -307,7 +336,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                   style={styles.viewMapBtn}
                   onPress={openInMaps}
                 >
-                  <Ionicons name="map-outline" size={16} color={colors.primary} />
+                  <Ionicons
+                    name="map-outline"
+                    size={16}
+                    color={colors.primary}
+                  />
                   <Text style={styles.viewMapText}>View on Map</Text>
                 </TouchableOpacity>
               </View>
@@ -516,6 +549,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: 13,
     color: colors.primary,
+  },
+  mapIconBtn: {
+    padding: 4,
+    borderRadius: 8,
+    backgroundColor: colors.primary + "12",
   },
   confirmButton: {
     marginTop: 8,
