@@ -224,6 +224,19 @@ const LabBookingForm = () => {
 
   // Check if form is valid for submission
   const isFormValid = () => {
+    if (selectedTestType === "Home") {
+      // For Home Collection, date/time not required (scheduling is with sample collector)
+      const homeFieldsFilled =
+        formik.values.fullName.length >= 2 &&
+        formik.values.email.includes("@") &&
+        formik.values.phone.length >= 10 &&
+        formik.values.age !== "" &&
+        formik.values.address.length >= 10 &&
+        formik.values.city !== "" &&
+        formik.values.zipCode.length >= 5;
+      return homeFieldsFilled;
+    }
+
     const baseFieldsFilled =
       formik.values.fullName.length >= 2 &&
       formik.values.email.includes("@") &&
@@ -231,15 +244,6 @@ const LabBookingForm = () => {
       formik.values.age !== "" &&
       formik.values.preferredDate !== "" &&
       formik.values.preferredTime !== "";
-
-    if (selectedTestType === "Home") {
-      return (
-        baseFieldsFilled &&
-        formik.values.address.length >= 10 &&
-        formik.values.city !== "" &&
-        formik.values.zipCode.length >= 5
-      );
-    }
 
     return baseFieldsFilled;
   };
@@ -489,41 +493,123 @@ const LabBookingForm = () => {
                     maxLength={6}
                   />
                 </View>
+
+                {/* Find Home Sampling Provider */}
+                <TouchableOpacity
+                  style={styles.findSamplerButton}
+                  onPress={() => {
+                    // Validate home sampling form fields first
+                    if (
+                      !formik.values.fullName ||
+                      formik.values.fullName.length < 2
+                    ) {
+                      formik.setFieldTouched("fullName", true);
+                      return;
+                    }
+                    if (
+                      !formik.values.email ||
+                      !formik.values.email.includes("@")
+                    ) {
+                      formik.setFieldTouched("email", true);
+                      return;
+                    }
+                    if (
+                      !formik.values.phone ||
+                      formik.values.phone.length < 10
+                    ) {
+                      formik.setFieldTouched("phone", true);
+                      return;
+                    }
+                    if (
+                      !formik.values.address ||
+                      formik.values.address.length < 10
+                    ) {
+                      formik.setFieldTouched("address", true);
+                      return;
+                    }
+                    if (!formik.values.city) {
+                      formik.setFieldTouched("city", true);
+                      return;
+                    }
+                    if (
+                      !formik.values.zipCode ||
+                      formik.values.zipCode.length < 5
+                    ) {
+                      formik.setFieldTouched("zipCode", true);
+                      return;
+                    }
+
+                    router.push({
+                      pathname: "/(protected)/request-medicine",
+                      params: {
+                        mode: "home_sampling",
+                        labName: labName as string,
+                        selectedServices: selectedServices as string,
+                        patientName: formik.values.fullName,
+                        patientEmail: formik.values.email,
+                        patientPhone: formik.values.phone,
+                        patientAge: formik.values.age,
+                        patientAddress: formik.values.address,
+                        patientCity: formik.values.city,
+                        patientZipCode: formik.values.zipCode,
+                        referringDoctor: formik.values.referringDoctor,
+                        notes: formik.values.notes,
+                        totalAmount: totalAmount.toString(),
+                      },
+                    });
+                  }}
+                >
+                  <Ionicons
+                    name="flask-outline"
+                    size={20}
+                    color={colors.white}
+                  />
+                  <Text style={styles.findSamplerText}>
+                    Find Sample Collector
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward"
+                    size={18}
+                    color={colors.white}
+                  />
+                </TouchableOpacity>
               </View>
             )}
 
-            {/* Appointment Schedule */}
-            <View style={[styles.section, { gap: 8 }]}>
-              <Text style={appStyles.sectionTitle}>Schedule Appointment</Text>
-              <TouchableOpacity onPress={() => setDatePickerVisible(true)}>
-                <FormInput
-                  placeholder="Preferred Date (MM/DD/YYYY)"
-                  value={formik.values.preferredDate}
-                  editable={false}
-                  pointerEvents="none"
-                  error={
-                    formik.touched.preferredDate
-                      ? formik.errors.preferredDate
-                      : undefined
-                  }
-                  RightIcon={CalendarIcon}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setTimePickerVisible(true)}>
-                <FormInput
-                  placeholder="Preferred Time (HH:MM AM/PM)"
-                  value={formik.values.preferredTime}
-                  editable={false}
-                  pointerEvents="none"
-                  error={
-                    formik.touched.preferredTime
-                      ? formik.errors.preferredTime
-                      : undefined
-                  }
-                  RightIcon={ClockIcon}
-                />
-              </TouchableOpacity>
-            </View>
+            {/* Appointment Schedule - Only for Lab Visit (not Home Collection) */}
+            {selectedTestType !== "Home" && (
+              <View style={[styles.section, { gap: 8 }]}>
+                <Text style={appStyles.sectionTitle}>Schedule Appointment</Text>
+                <TouchableOpacity onPress={() => setDatePickerVisible(true)}>
+                  <FormInput
+                    placeholder="Preferred Date (MM/DD/YYYY)"
+                    value={formik.values.preferredDate}
+                    editable={false}
+                    pointerEvents="none"
+                    error={
+                      formik.touched.preferredDate
+                        ? formik.errors.preferredDate
+                        : undefined
+                    }
+                    RightIcon={CalendarIcon}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setTimePickerVisible(true)}>
+                  <FormInput
+                    placeholder="Preferred Time (HH:MM AM/PM)"
+                    value={formik.values.preferredTime}
+                    editable={false}
+                    pointerEvents="none"
+                    error={
+                      formik.touched.preferredTime
+                        ? formik.errors.preferredTime
+                        : undefined
+                    }
+                    RightIcon={ClockIcon}
+                  />
+                </TouchableOpacity>
+              </View>
+            )}
 
             {/* Additional Notes */}
             <View style={styles.section}>
@@ -816,5 +902,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.borderGray,
+  },
+  findSamplerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 12,
+  },
+  findSamplerText: {
+    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    color: colors.white,
   },
 });

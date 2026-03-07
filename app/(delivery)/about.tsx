@@ -3,7 +3,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
-import { Animated, Linking, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+    Animated,
+    Linking,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const About = () => {
@@ -33,19 +42,35 @@ const About = () => {
   };
 
   const features = [
-    { icon: "chatbubbles", title: "Real-time Chat", description: "Communicate with customers instantly" },
-    { icon: "notifications", title: "Push Notifications", description: "Stay updated on new orders" },
-    { icon: "location", title: "GPS Navigation", description: "Easy navigation to delivery locations" },
-    { icon: "shield-checkmark", title: "Secure Payments", description: "Safe and secure transactions" },
+    {
+      icon: "chatbubbles",
+      title: "Real-time Chat",
+      description: "Communicate with customers instantly",
+    },
+    {
+      icon: "notifications",
+      title: "Push Notifications",
+      description: "Stay updated on new orders",
+    },
+    {
+      icon: "location",
+      title: "GPS Navigation",
+      description: "Easy navigation to delivery locations",
+    },
+    {
+      icon: "shield-checkmark",
+      title: "Secure Payments",
+      description: "Safe and secure transactions",
+    },
   ];
 
   return (
     <View style={styles.mainContainer}>
-      <StatusBar barStyle="light-content" backgroundColor="#FF6B35" />
-      
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+
       {/* Premium Gradient Header */}
       <LinearGradient
-        colors={["#FF6B35", "#FFA07A"]}
+        colors={[colors.primary, "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -59,7 +84,7 @@ const About = () => {
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <View style={styles.logoContainer}>
-              <Ionicons name="bicycle" size={32} color="#FF6B35" />
+              <Ionicons name="bicycle" size={32} color={colors.primary} />
             </View>
             <Text style={styles.appName}>HealthNest</Text>
             <Text style={styles.appTagline}>Delivery Partner App</Text>
@@ -71,73 +96,109 @@ const About = () => {
       </LinearGradient>
 
       <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
-        <Animated.View 
-          style={{ 
-            flex: 1, 
-            opacity: fadeAnim, 
-            transform: [{ translateY: slideAnim }] 
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
           }}
         >
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-
-        {/* About Description */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About HealthNest</Text>
-          <View style={styles.descriptionCard}>
-            <Text style={styles.descriptionText}>
-              HealthNest Delivery is your trusted partner for medical deliveries. Our app connects delivery partners with customers who need timely delivery of medicines and healthcare products.
-            </Text>
-            <Text style={styles.descriptionText}>
-              We ensure safe, secure, and efficient delivery of healthcare essentials right to customers' doorsteps.
-            </Text>
-          </View>
-        </View>
-
-        {/* Features */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Features</Text>
-          <View style={styles.featuresGrid}>
-            {features.map((feature, index) => (
-              <View key={index} style={styles.featureCard}>
-                <View style={styles.featureIconContainer}>
-                  <Ionicons name={feature.icon as any} size={24} color={colors.primary} />
-                </View>
-                <Text style={styles.featureTitle}>{feature.title}</Text>
-                <Text style={styles.featureDescription}>{feature.description}</Text>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* About Description */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>About HealthNest</Text>
+              <View style={styles.descriptionCard}>
+                <Text style={styles.descriptionText}>
+                  HealthNest Delivery is your trusted partner for medical
+                  deliveries. Our app connects delivery partners with customers
+                  who need timely delivery of medicines and healthcare products.
+                </Text>
+                <Text style={styles.descriptionText}>
+                  We ensure safe, secure, and efficient delivery of healthcare
+                  essentials right to customers' doorsteps.
+                </Text>
               </View>
-            ))}
-          </View>
-        </View>
+            </View>
 
-        {/* Social Links */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Connect With Us</Text>
-          <View style={styles.socialContainer}>
-            {[
-              { icon: "logo-facebook", color: "#1877F2", url: "https://facebook.com" },
-              { icon: "logo-twitter", color: "#1DA1F2", url: "https://twitter.com" },
-              { icon: "logo-instagram", color: "#E4405F", url: "https://instagram.com" },
-              { icon: "logo-linkedin", color: "#0A66C2", url: "https://linkedin.com" },
-            ].map((social, index) => (
-              <TouchableOpacity
-                key={index}
-                style={[styles.socialButton, { backgroundColor: social.color + "15" }]}
-                onPress={() => openLink(social.url)}
-              >
-                <Ionicons name={social.icon as any} size={24} color={social.color} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+            {/* Features */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Features</Text>
+              <View style={styles.featuresGrid}>
+                {features.map((feature, index) => (
+                  <View key={index} style={styles.featureCard}>
+                    <View style={styles.featureIconContainer}>
+                      <Ionicons
+                        name={feature.icon as any}
+                        size={24}
+                        color={colors.primary}
+                      />
+                    </View>
+                    <Text style={styles.featureTitle}>{feature.title}</Text>
+                    <Text style={styles.featureDescription}>
+                      {feature.description}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
 
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Made with ❤️ in Pakistan</Text>
-          <Text style={styles.copyrightText}>© 2025 HealthNest. All rights reserved.</Text>
-        </View>
-      </ScrollView>
-      </Animated.View>
-    </SafeAreaView>
+            {/* Social Links */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Connect With Us</Text>
+              <View style={styles.socialContainer}>
+                {[
+                  {
+                    icon: "logo-facebook",
+                    color: "#1877F2",
+                    url: "https://facebook.com",
+                  },
+                  {
+                    icon: "logo-twitter",
+                    color: "#1DA1F2",
+                    url: "https://twitter.com",
+                  },
+                  {
+                    icon: "logo-instagram",
+                    color: "#E4405F",
+                    url: "https://instagram.com",
+                  },
+                  {
+                    icon: "logo-linkedin",
+                    color: "#0A66C2",
+                    url: "https://linkedin.com",
+                  },
+                ].map((social, index) => (
+                  <TouchableOpacity
+                    key={index}
+                    style={[
+                      styles.socialButton,
+                      { backgroundColor: social.color + "15" },
+                    ]}
+                    onPress={() => openLink(social.url)}
+                  >
+                    <Ionicons
+                      name={social.icon as any}
+                      size={24}
+                      color={social.color}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Made with ❤️ in Pakistan</Text>
+              <Text style={styles.copyrightText}>
+                © 2025 HealthNest. All rights reserved.
+              </Text>
+            </View>
+          </ScrollView>
+        </Animated.View>
+      </SafeAreaView>
     </View>
   );
 };
@@ -147,7 +208,7 @@ export default About;
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: "#FF6B35",
+    backgroundColor: colors.primary,
   },
   headerGradient: {
     paddingTop: 50,
@@ -268,7 +329,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#FF6B35" + "15",
+    backgroundColor: colors.primary + "15",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 12,

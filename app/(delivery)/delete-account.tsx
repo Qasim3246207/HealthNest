@@ -5,7 +5,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+    Animated,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const DeleteAccount = () => {
@@ -57,11 +65,11 @@ const DeleteAccount = () => {
 
   return (
     <View style={styles.mainContainer}>
-      <StatusBar barStyle="light-content" backgroundColor="#FF6B35" />
-      
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+
       {/* Premium Gradient Header */}
       <LinearGradient
-        colors={["#FF6B35", "#FFA07A"]}
+        colors={[colors.primary, "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -81,53 +89,68 @@ const DeleteAccount = () => {
       </LinearGradient>
 
       <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
-        <Animated.View 
-          style={{ 
-            flex: 1, 
-            opacity: fadeAnim, 
-            transform: [{ translateY: slideAnim }] 
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
           }}
         >
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Warning Card */}
-        <View style={styles.warningCard}>
-          <View style={styles.warningIconContainer}>
-            <Ionicons name="warning" size={40} color={colors.danger} />
-          </View>
-          <Text style={styles.warningTitle}>Delete Your Account?</Text>
-          <Text style={styles.warningDescription}>
-            This action is permanent and cannot be undone. All your data, including delivery history, chat messages, and personal information will be permanently removed.
-          </Text>
-        </View>
-
-        {/* What You'll Lose */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>What you'll lose:</Text>
-          <View style={styles.itemsList}>
-            {[
-              { icon: "chatbubbles-outline", text: "All chat conversations" },
-              { icon: "bicycle-outline", text: "Delivery history and records" },
-              { icon: "star-outline", text: "Ratings and reviews" },
-              { icon: "wallet-outline", text: "Payment information" },
-            ].map((item, index) => (
-              <View key={index} style={styles.listItem}>
-                <View style={styles.listIconContainer}>
-                  <Ionicons name={item.icon as any} size={20} color={colors.danger} />
-                </View>
-                <Text style={styles.listText}>{item.text}</Text>
+            <View style={styles.warningCard}>
+              <View style={styles.warningIconContainer}>
+                <Ionicons name="warning" size={40} color={colors.danger} />
               </View>
-            ))}
-          </View>
-        </View>
+              <Text style={styles.warningTitle}>Delete Your Account?</Text>
+              <Text style={styles.warningDescription}>
+                This action is permanent and cannot be undone. All your data,
+                including delivery history, chat messages, and personal
+                information will be permanently removed.
+              </Text>
+            </View>
 
-        {/* Delete Button */}
-        <TouchableOpacity style={styles.deleteButton} onPress={openModal}>
-          <Ionicons name="trash" size={20} color={colors.white} />
-          <Text style={styles.deleteButtonText}>Delete My Account</Text>
-        </TouchableOpacity>
-      </ScrollView>
-      </Animated.View>
-    </SafeAreaView>
+            {/* What You'll Lose */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>What you'll lose:</Text>
+              <View style={styles.itemsList}>
+                {[
+                  {
+                    icon: "chatbubbles-outline",
+                    text: "All chat conversations",
+                  },
+                  {
+                    icon: "bicycle-outline",
+                    text: "Delivery history and records",
+                  },
+                  { icon: "star-outline", text: "Ratings and reviews" },
+                  { icon: "wallet-outline", text: "Payment information" },
+                ].map((item, index) => (
+                  <View key={index} style={styles.listItem}>
+                    <View style={styles.listIconContainer}>
+                      <Ionicons
+                        name={item.icon as any}
+                        size={20}
+                        color={colors.danger}
+                      />
+                    </View>
+                    <Text style={styles.listText}>{item.text}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            {/* Delete Button */}
+            <TouchableOpacity style={styles.deleteButton} onPress={openModal}>
+              <Ionicons name="trash" size={20} color={colors.white} />
+              <Text style={styles.deleteButtonText}>Delete My Account</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </Animated.View>
+      </SafeAreaView>
 
       <DeleteAccountModal
         visible={showModal}
@@ -144,7 +167,7 @@ export default DeleteAccount;
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: "#FF6B35",
+    backgroundColor: colors.primary,
   },
   headerGradient: {
     paddingTop: 50,

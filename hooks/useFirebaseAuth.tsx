@@ -3,27 +3,27 @@ import * as AuthSession from "expo-auth-session";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
-  createUserWithEmailAndPassword,
-  EmailAuthProvider,
-  updatePassword as firebaseUpdatePassword,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  reauthenticateWithCredential,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithCredential,
-  signInWithEmailAndPassword,
-  signOut,
+    createUserWithEmailAndPassword,
+    EmailAuthProvider,
+    updatePassword as firebaseUpdatePassword,
+    GoogleAuthProvider,
+    onAuthStateChanged,
+    reauthenticateWithCredential,
+    sendEmailVerification,
+    sendPasswordResetEmail,
+    signInWithCredential,
+    signInWithEmailAndPassword,
+    signOut,
 } from "firebase/auth";
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  setDoc,
-  where,
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
+    query,
+    setDoc,
+    where,
 } from "firebase/firestore";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
@@ -95,6 +95,17 @@ export interface DeliveryInfo {
   coordinates?: { latitude: number; longitude: number } | null;
 }
 
+export interface HomeSamplingInfo {
+  qualification: string;
+  experience: string;
+  certification?: string | null; // uploaded image URI
+  availability: string;
+  address: string;
+  city: string;
+  profileImage?: string | null;
+  coordinates?: { latitude: number; longitude: number } | null;
+}
+
 export interface AdminInfo {
   profileImage?: string | null;
   address?: string;
@@ -106,6 +117,7 @@ export type AdditionalInfo =
   | NurseInfo
   | LabInfo
   | DeliveryInfo
+  | HomeSamplingInfo
   | AdminInfo;
 
 // Backwards-compatible exports expected elsewhere in the app
@@ -195,6 +207,9 @@ const normalizeRole = (r?: string) => {
     "Medicine delivery": "delivery",
     Delivery: "delivery",
     delivery: "delivery",
+    "Home Sampling": "home_sampling",
+    "Home sampling": "home_sampling",
+    home_sampling: "home_sampling",
   };
   return map[r] || r.toLowerCase();
 };
@@ -320,6 +335,16 @@ export const AuthProvider = ({ children }: any) => {
     role: string;
     dateOfBirth: string;
     phoneNumber: string;
+    homeSamplingData?: {
+      qualification: string;
+      experience: string;
+      availability: string;
+      address: string;
+      city: string;
+      coordinates?: { latitude: number; longitude: number } | null;
+      certification?: string | null;
+      profileImage?: string | null;
+    };
   }) => {
     // Normalize display role to internal role value
     const mapRoleToInternal = (r: string) => {
@@ -334,6 +359,9 @@ export const AuthProvider = ({ children }: any) => {
         "Medicine delivery": "delivery",
         Delivery: "delivery",
         delivery: "delivery",
+        "Home Sampling": "home_sampling",
+        "Home sampling": "home_sampling",
+        home_sampling: "home_sampling",
       };
       return lookup[r] || r.toLowerCase();
     };
@@ -349,8 +377,8 @@ export const AuthProvider = ({ children }: any) => {
       // Send verification email
       await sendEmailVerification(userCredential.user);
 
-      // Save to pendingUsers collection
-      await setDoc(doc(db, "pendingUsers", userCredential.user.uid), {
+      // Build pending doc data
+      const pendingData: any = {
         uid: userCredential.user.uid,
         email: values.email,
         firstname: values.firstname,
@@ -360,24 +388,39 @@ export const AuthProvider = ({ children }: any) => {
         dateOfBirth: values.dateOfBirth,
         createdAt: new Date().toISOString(),
         verified: false,
-      });
+      };
+
+      // If home_sampling, include extra data in pending doc
+      if (values.homeSamplingData) {
+        pendingData.homeSamplingData = values.homeSamplingData;
+      }
+
+      // Save to pendingUsers collection
+      await setDoc(
+        doc(db, "pendingUsers", userCredential.user.uid),
+        pendingData,
+      );
 
       // Sign out so user must verify email
       await signOut(auth);
 
       // Store pending locally for verification screen
+      const localPending: any = {
+        email: values.email,
+        password: values.password,
+        uid: userCredential.user.uid,
+        role: values.role,
+        firstname: values.firstname,
+        lastname: values.lastname,
+        phoneNumber: values.phoneNumber,
+        dateOfBirth: values.dateOfBirth,
+      };
+      if (values.homeSamplingData) {
+        localPending.homeSamplingData = values.homeSamplingData;
+      }
       await AsyncStorage.setItem(
         PENDING_USER_KEY,
-        JSON.stringify({
-          email: values.email,
-          password: values.password,
-          uid: userCredential.user.uid,
-          role: values.role,
-          firstname: values.firstname,
-          lastname: values.lastname,
-          phoneNumber: values.phoneNumber,
-          dateOfBirth: values.dateOfBirth,
-        }),
+        JSON.stringify(localPending),
       );
 
       toast.show(firebaseMessages.registerSuccess as any);
@@ -778,13 +821,21 @@ export const AuthProvider = ({ children }: any) => {
                     "Medicine delivery": "delivery",
                     Delivery: "delivery",
                     delivery: "delivery",
+                    "Home Sampling": "home_sampling",
+                    "Home sampling": "home_sampling",
+                    home_sampling: "home_sampling",
                   };
                   return (
                     map[r] || (typeof r === "string" ? r.toLowerCase() : "user")
                   );
                 })();
 
-                await setDoc(doc(db, "users", userCredential.user.uid), {
+                // For home_sampling role, registration already collected all info
+                const isHomeSamplingComplete =
+                  normalizedRole === "home_sampling" &&
+                  pendingUser.homeSamplingData;
+
+                const userDoc: any = {
                   uid: userCredential.user.uid,
                   email: pendingUser.email,
                   firstname: pendingUser.firstname,
@@ -793,14 +844,26 @@ export const AuthProvider = ({ children }: any) => {
                   phoneNumber: pendingUser.phoneNumber,
                   dateOfBirth: pendingUser.dateOfBirth,
                   emailVerified: true,
-                  profileCompleted: false,
+                  profileCompleted: isHomeSamplingComplete ? true : false,
                   createdAt: new Date().toISOString(),
-                });
+                };
 
-                // Delete pending user doc
-                await deleteDoc(
-                  doc(db, "pendingUsers", userCredential.user.uid),
+                // If home_sampling with complete data, include additionalInfo
+                if (isHomeSamplingComplete) {
+                  userDoc.additionalInfo = pendingUser.homeSamplingData;
+                }
+
+                await setDoc(
+                  doc(db, "users", userCredential.user.uid),
+                  userDoc,
                 );
+
+                // Delete pending user doc (ignore if already deleted)
+                try {
+                  await deleteDoc(
+                    doc(db, "pendingUsers", userCredential.user.uid),
+                  );
+                } catch (_) {}
 
                 // Create publicPhoneIndex entry
                 const digitsOnly = (pendingUser.phoneNumber || "").replace(
@@ -808,11 +871,23 @@ export const AuthProvider = ({ children }: any) => {
                   "",
                 );
                 if (digitsOnly) {
-                  await setDoc(doc(db, "publicPhoneIndex", digitsOnly), {
-                    uid: userCredential.user.uid,
-                    email: pendingUser.email,
-                  });
+                  try {
+                    await setDoc(doc(db, "publicPhoneIndex", digitsOnly), {
+                      uid: userCredential.user.uid,
+                      email: pendingUser.email,
+                    });
+                  } catch (_) {}
                 }
+
+                // Sign out the temporary session before resuming normal auth
+                try {
+                  await signOut(auth);
+                } catch (_) {}
+
+                // Delay clearing skip flag so queued onAuthStateChanged callbacks
+                // (which may still reference the now-invalid session) are ignored.
+                await new Promise((r) => setTimeout(r, 500));
+                skipAuthHandlingRef.current = false;
 
                 // Mark verification complete and remove pending flag
                 await AsyncStorage.setItem(VERIFICATION_COMPLETE_KEY, "true");
@@ -831,21 +906,25 @@ export const AuthProvider = ({ children }: any) => {
                 return true;
               }
 
+              // Not verified — sign out and return false
+              try {
+                await signOut(auth);
+              } catch (_) {}
+              await new Promise((r) => setTimeout(r, 300));
+              skipAuthHandlingRef.current = false;
               return false;
-            } finally {
-              // Always sign out the temporary session and resume normal auth handling
+            } catch (innerErr) {
+              // Sign out if we managed to sign in
               try {
                 if (userCredential) await signOut(auth);
-              } catch (e) {
-                /* ignore */
-              }
+              } catch (_) {}
+              await new Promise((r) => setTimeout(r, 300));
               skipAuthHandlingRef.current = false;
+              throw innerErr;
             }
           } catch (e) {
             console.error("checkEmailVerification error:", e);
-            try {
-              if (userCredential) await signOut(auth);
-            } catch (_) {}
+            // Ensure skip flag is cleared even on unexpected errors
             skipAuthHandlingRef.current = false;
             return false;
           }

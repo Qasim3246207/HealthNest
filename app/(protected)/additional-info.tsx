@@ -6,16 +6,18 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { appStyles, colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useFormik } from "formik";
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
@@ -31,10 +33,8 @@ const patientSchema = Yup.object({
 });
 
 const nurseSchema = Yup.object({
-  experience: Yup.string()
-    .required("Experience is required"),
-  hourlyRate: Yup.string()
-    .required("Hourly rate is required"),
+  experience: Yup.string().required("Experience is required"),
+  hourlyRate: Yup.string().required("Hourly rate is required"),
   certifications: Yup.string().required("Certifications are required"),
 });
 
@@ -45,8 +45,7 @@ const labSchema = Yup.object({
   licenseNumber: Yup.string()
     .min(5, "License number must be at least 5 characters")
     .required("License number is required"),
-  operatingHours: Yup.string()
-    .required("Operating hours are required"),
+  operatingHours: Yup.string().required("Operating hours are required"),
   servicesOffered: Yup.string().required("Services are required"),
 });
 
@@ -59,9 +58,17 @@ const deliverySchema = Yup.object({
     .required("License number is required"),
 });
 
+// home_sampling uses chip-selected qualification & experience (no formik schema needed)
+const homeSamplingSchema = Yup.object({});
+
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const vehicleTypes = ["Bike", "Car", "Van", "Bicycle"];
-const availabilityOptions = ["Full Time", "Part Time", "Weekends Only", "Flexible"];
+const availabilityOptions = [
+  "Full Time",
+  "Part Time",
+  "Weekends Only",
+  "Flexible",
+];
 const specializations = [
   "General Care",
   "Elderly Care",
@@ -70,6 +77,24 @@ const specializations = [
   "ICU Care",
   "Wound Care",
   "Physiotherapy",
+];
+
+const samplingQualifications = [
+  "Phlebotomy Certified",
+  "MLT (Medical Lab Technician)",
+  "DMLT",
+  "B.Sc. MLT",
+  "Nursing Diploma",
+  "Paramedic",
+  "Other",
+];
+
+const samplingExperiences = [
+  "Less than 1 year",
+  "1-2 years",
+  "2-3 years",
+  "3-5 years",
+  "5+ years",
 ];
 
 const AdditionalInfoScreen = () => {
@@ -81,10 +106,19 @@ const AdditionalInfoScreen = () => {
   const [selectedVehicle, setSelectedVehicle] = useState("");
   const [selectedAvailability, setSelectedAvailability] = useState("");
   const [selectedSpecialization, setSelectedSpecialization] = useState("");
+  const [selectedQualification, setSelectedQualification] = useState("");
+  const [selectedExperience, setSelectedExperience] = useState("");
   const [homeSampling, setHomeSampling] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [location, setLocation] = useState<LocationData | null>(null);
-  const [locationError, setLocationError] = useState<string | undefined>(undefined);
+  const [locationError, setLocationError] = useState<string | undefined>(
+    undefined,
+  );
+
+  // Certification image for home_sampling role
+  const [homeSamplingCertImage, setHomeSamplingCertImage] = useState<
+    string | null
+  >(null);
 
   const role = user?.role || "user";
 
@@ -96,6 +130,8 @@ const AdditionalInfoScreen = () => {
         return labSchema;
       case "delivery":
         return deliverySchema;
+      case "home_sampling":
+        return homeSamplingSchema;
       default:
         return patientSchema;
     }
@@ -121,6 +157,8 @@ const AdditionalInfoScreen = () => {
           vehicleNumber: "",
           licenseNumber: "",
         };
+      case "home_sampling":
+        return {};
       default:
         return {
           emergencyContact: "",
@@ -153,7 +191,7 @@ const AdditionalInfoScreen = () => {
         });
         return;
       }
-      
+
       if (role === "nurse" && !selectedSpecialization) {
         toast.show({
           type: "error",
@@ -162,7 +200,7 @@ const AdditionalInfoScreen = () => {
         });
         return;
       }
-      
+
       if (role === "nurse" && !selectedAvailability) {
         toast.show({
           type: "error",
@@ -171,7 +209,7 @@ const AdditionalInfoScreen = () => {
         });
         return;
       }
-      
+
       if (role === "delivery" && !selectedVehicle) {
         toast.show({
           type: "error",
@@ -180,8 +218,35 @@ const AdditionalInfoScreen = () => {
         });
         return;
       }
-      
+
       if (role === "delivery" && !selectedAvailability) {
+        toast.show({
+          type: "error",
+          text1: "Availability Required",
+          text2: "Please select your availability.",
+        });
+        return;
+      }
+
+      if (role === "home_sampling" && !selectedQualification) {
+        toast.show({
+          type: "error",
+          text1: "Qualification Required",
+          text2: "Please select your qualification.",
+        });
+        return;
+      }
+
+      if (role === "home_sampling" && !selectedExperience) {
+        toast.show({
+          type: "error",
+          text1: "Experience Required",
+          text2: "Please select your experience level.",
+        });
+        return;
+      }
+
+      if (role === "home_sampling" && !selectedAvailability) {
         toast.show({
           type: "error",
           text1: "Availability Required",
@@ -192,19 +257,22 @@ const AdditionalInfoScreen = () => {
 
       try {
         setIsSubmitting(true);
-        
+
         // Add selected values from dropdowns
-        const additionalData: any = { 
+        const additionalData: any = {
           ...values,
           address: location.address,
           city: location.city,
-          coordinates: location.latitude && location.longitude ? {
-            latitude: location.latitude,
-            longitude: location.longitude,
-          } : null,
+          coordinates:
+            location.latitude && location.longitude
+              ? {
+                  latitude: location.latitude,
+                  longitude: location.longitude,
+                }
+              : null,
           profileImage: profileImage,
         };
-        
+
         if (role === "user") {
           additionalData.bloodGroup = selectedBloodGroup;
         } else if (role === "nurse") {
@@ -215,10 +283,15 @@ const AdditionalInfoScreen = () => {
         } else if (role === "delivery") {
           additionalData.vehicleType = selectedVehicle;
           additionalData.availability = selectedAvailability;
+        } else if (role === "home_sampling") {
+          additionalData.qualification = selectedQualification;
+          additionalData.experience = selectedExperience;
+          additionalData.availability = selectedAvailability;
+          additionalData.certification = homeSamplingCertImage;
         }
 
         await saveAdditionalInfo(additionalData);
-        
+
         toast.show({
           type: "success",
           text1: "Profile Updated",
@@ -230,7 +303,7 @@ const AdditionalInfoScreen = () => {
           router.replace("/(nurse)/(tabs)");
         } else if (role === "lab") {
           router.replace("/(lab)/(tabs)");
-        } else if (role === "delivery") {
+        } else if (role === "delivery" || role === "home_sampling") {
           router.replace("/(delivery)/(tabs)");
         } else {
           router.replace("/(protected)/(tabs)");
@@ -248,7 +321,8 @@ const AdditionalInfoScreen = () => {
     },
   });
 
-  const { handleBlur, handleChange, values, touched, errors, handleSubmit } = formik;
+  const { handleBlur, handleChange, values, touched, errors, handleSubmit } =
+    formik;
 
   const getTitle = () => {
     switch (role) {
@@ -258,6 +332,8 @@ const AdditionalInfoScreen = () => {
         return "Complete Your Lab Profile";
       case "delivery":
         return "Complete Your Delivery Profile";
+      case "home_sampling":
+        return "Complete Your Home Sampling Profile";
       default:
         return "Complete Your Profile";
     }
@@ -271,6 +347,8 @@ const AdditionalInfoScreen = () => {
         return "Add your lab details to start accepting test bookings";
       case "delivery":
         return "Add your vehicle details to start accepting deliveries";
+      case "home_sampling":
+        return "Add your credentials to start collecting samples";
       default:
         return "Add your health information for better care";
     }
@@ -280,7 +358,7 @@ const AdditionalInfoScreen = () => {
     options: string[],
     selected: string,
     onSelect: (val: string) => void,
-    placeholder: string
+    placeholder: string,
   ) => (
     <View style={styles.selectContainer}>
       <Text style={styles.selectLabel}>{placeholder}</Text>
@@ -338,7 +416,12 @@ const AdditionalInfoScreen = () => {
         }
       />
 
-      {renderSelectOption(bloodGroups, selectedBloodGroup, setSelectedBloodGroup, "Blood Group")}
+      {renderSelectOption(
+        bloodGroups,
+        selectedBloodGroup,
+        setSelectedBloodGroup,
+        "Blood Group",
+      )}
     </>
   );
 
@@ -348,7 +431,7 @@ const AdditionalInfoScreen = () => {
         specializations,
         selectedSpecialization,
         setSelectedSpecialization,
-        "Specialization"
+        "Specialization",
       )}
 
       <FormInput
@@ -359,7 +442,11 @@ const AdditionalInfoScreen = () => {
         LeftIcon={() => (
           <Ionicons name="briefcase-outline" size={20} color={colors.gray} />
         )}
-        error={touched.experience && errors.experience ? String(errors.experience) : undefined}
+        error={
+          touched.experience && errors.experience
+            ? String(errors.experience)
+            : undefined
+        }
       />
 
       <FormInput
@@ -371,14 +458,18 @@ const AdditionalInfoScreen = () => {
         LeftIcon={() => (
           <Ionicons name="cash-outline" size={20} color={colors.gray} />
         )}
-        error={touched.hourlyRate && errors.hourlyRate ? String(errors.hourlyRate) : undefined}
+        error={
+          touched.hourlyRate && errors.hourlyRate
+            ? String(errors.hourlyRate)
+            : undefined
+        }
       />
 
       {renderSelectOption(
         availabilityOptions,
         selectedAvailability,
         setSelectedAvailability,
-        "Availability"
+        "Availability",
       )}
 
       {/* Location Picker */}
@@ -420,7 +511,9 @@ const AdditionalInfoScreen = () => {
         LeftIcon={() => (
           <Ionicons name="flask-outline" size={20} color={colors.gray} />
         )}
-        error={touched.labName && errors.labName ? String(errors.labName) : undefined}
+        error={
+          touched.labName && errors.labName ? String(errors.labName) : undefined
+        }
       />
 
       {/* Location Picker */}
@@ -441,7 +534,11 @@ const AdditionalInfoScreen = () => {
         onBlur={handleBlur("licenseNumber")}
         placeholder="License Number"
         LeftIcon={() => (
-          <Ionicons name="document-text-outline" size={20} color={colors.gray} />
+          <Ionicons
+            name="document-text-outline"
+            size={20}
+            color={colors.gray}
+          />
         )}
         error={
           touched.licenseNumber && errors.licenseNumber
@@ -512,7 +609,7 @@ const AdditionalInfoScreen = () => {
         vehicleTypes,
         selectedVehicle,
         setSelectedVehicle,
-        "Vehicle Type"
+        "Vehicle Type",
       )}
 
       <FormInput
@@ -562,8 +659,112 @@ const AdditionalInfoScreen = () => {
         availabilityOptions,
         selectedAvailability,
         setSelectedAvailability,
-        "Availability"
+        "Availability",
       )}
+    </>
+  );
+
+  const qualificationDropdownData = samplingQualifications.map((q) => ({
+    label: q,
+    value: q,
+  }));
+  const experienceDropdownData = samplingExperiences.map((e) => ({
+    label: e,
+    value: e,
+  }));
+
+  const renderHomeSamplingFields = () => (
+    <>
+      <FormInput
+        label="Qualification"
+        placeholder="Select your qualification"
+        isDropdown
+        data={qualificationDropdownData}
+        value={selectedQualification}
+        onDropdownChange={(item) => setSelectedQualification(item.value)}
+        RightIcon={
+          <Ionicons name="chevron-down" size={20} color={colors.gray} />
+        }
+      />
+
+      <FormInput
+        label="Experience"
+        placeholder="Select your experience"
+        isDropdown
+        data={experienceDropdownData}
+        value={selectedExperience}
+        onDropdownChange={(item) => setSelectedExperience(item.value)}
+        RightIcon={
+          <Ionicons name="chevron-down" size={20} color={colors.gray} />
+        }
+      />
+
+      {renderSelectOption(
+        availabilityOptions,
+        selectedAvailability,
+        setSelectedAvailability,
+        "Availability",
+      )}
+
+      {/* Location Picker */}
+      <LocationPicker
+        label="Your Address"
+        value={location || undefined}
+        onLocationSelect={(loc) => {
+          setLocation(loc);
+          setLocationError(undefined);
+        }}
+        placeholder="Select your address"
+        error={locationError}
+      />
+
+      {/* Certification Upload */}
+      <Text style={styles.selectLabel}>Upload Certification (Optional)</Text>
+      <TouchableOpacity
+        style={styles.certUploadButton}
+        onPress={async () => {
+          const { status } =
+            await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== "granted") return;
+          const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            quality: 0.8,
+          });
+          if (!result.canceled && result.assets[0]) {
+            setHomeSamplingCertImage(result.assets[0].uri);
+          }
+        }}
+      >
+        {homeSamplingCertImage ? (
+          <View style={styles.certPreviewContainer}>
+            <Image
+              source={{ uri: homeSamplingCertImage }}
+              style={styles.certPreviewImage}
+            />
+            <View style={styles.certOverlay}>
+              <Ionicons
+                name="checkmark-circle"
+                size={24}
+                color={colors.primary}
+              />
+              <Text style={styles.certOverlayText}>Tap to change</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.certPlaceholder}>
+            <Ionicons
+              name="cloud-upload-outline"
+              size={36}
+              color={colors.primary}
+            />
+            <Text style={styles.certPlaceholderTitle}>Upload Certificate</Text>
+            <Text style={styles.certPlaceholderText}>
+              Tap to select your certification image
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
     </>
   );
 
@@ -575,6 +776,8 @@ const AdditionalInfoScreen = () => {
         return renderLabFields();
       case "delivery":
         return renderDeliveryFields();
+      case "home_sampling":
+        return renderHomeSamplingFields();
       default:
         return renderPatientFields();
     }
@@ -729,5 +932,74 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginTop: 30,
+  },
+  // Home Sampling Section Styles
+  homeSamplingSection: {
+    backgroundColor: colors.primary + "08",
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.primary + "20",
+    gap: 14,
+  },
+  homeSamplingSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  homeSamplingSectionTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    color: colors.primary,
+  },
+  certUploadButton: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.primary + "30",
+    borderStyle: "dashed",
+    overflow: "hidden",
+  },
+  certPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 28,
+    gap: 6,
+  },
+  certPlaceholderTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 14,
+    color: colors.primary,
+  },
+  certPlaceholderText: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: colors.gray,
+  },
+  certPreviewContainer: {
+    position: "relative",
+    height: 160,
+  },
+  certPreviewImage: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  certOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    gap: 6,
+  },
+  certOverlayText: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: colors.primary,
   },
 });
