@@ -10,7 +10,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useFormik } from "formik";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+    ActivityIndicator,
+    Animated,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
@@ -20,13 +28,21 @@ const profileSchema = Yup.object({
   email: Yup.string().required("Email is required").email("Invalid email"),
   phone: Yup.string()
     .required("Phone number is required")
-    .matches(/^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/, "Invalid phone number"),
+    .matches(
+      /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/,
+      "Invalid phone number",
+    ),
   vehicleNumber: Yup.string().required("Vehicle number is required"),
   licenseNumber: Yup.string().required("License number is required"),
 });
 
 const vehicleTypes = ["Motorcycle", "Car", "Van", "Bicycle"];
-const availabilityOptions = ["Full-time", "Part-time", "Weekends Only", "Evenings Only"];
+const availabilityOptions = [
+  "Full-time",
+  "Part-time",
+  "Weekends Only",
+  "Evenings Only",
+];
 
 const EditProfile = () => {
   const router = useRouter();
@@ -56,13 +72,13 @@ const EditProfile = () => {
   const deliveryInfo = user?.additionalInfo as DeliveryInfo | undefined;
 
   const [selectedVehicleType, setSelectedVehicleType] = useState(
-    deliveryInfo?.vehicleType || ""
+    deliveryInfo?.vehicleType || "",
   );
   const [selectedAvailability, setSelectedAvailability] = useState(
-    deliveryInfo?.availability || ""
+    deliveryInfo?.availability || "",
   );
   const [profileImage, setProfileImage] = useState<string | null>(
-    deliveryInfo?.profileImage || null
+    deliveryInfo?.profileImage || null,
   );
   const [location, setLocation] = useState<LocationData | null>(
     deliveryInfo?.address
@@ -72,12 +88,13 @@ const EditProfile = () => {
           latitude: deliveryInfo?.coordinates?.latitude,
           longitude: deliveryInfo?.coordinates?.longitude,
         }
-      : null
+      : null,
   );
 
   const formik = useFormik({
     initialValues: {
-      fullName: `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "User",
+      fullName:
+        `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "User",
       email: user?.email || "",
       phone: user?.phoneNumber || "",
       vehicleNumber: deliveryInfo?.vehicleNumber || "",
@@ -94,13 +111,16 @@ const EditProfile = () => {
           availability: selectedAvailability,
           address: location?.address || "",
           city: location?.city || "",
-          coordinates: location?.latitude && location?.longitude ? {
-            latitude: location.latitude,
-            longitude: location.longitude,
-          } : null,
+          coordinates:
+            location?.latitude && location?.longitude
+              ? {
+                  latitude: location.latitude,
+                  longitude: location.longitude,
+                }
+              : null,
           profileImage: profileImage,
         } as DeliveryInfo);
-        
+
         toast.show({
           type: "success",
           text1: "Profile Updated",
@@ -124,11 +144,11 @@ const EditProfile = () => {
 
   return (
     <View style={styles.mainContainer}>
-      <StatusBar barStyle="light-content" backgroundColor="#FF6B35" />
-      
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+
       {/* Premium Gradient Header */}
       <LinearGradient
-        colors={["#FF6B35", "#FFA07A"]}
+        colors={[colors.primary, "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -148,11 +168,11 @@ const EditProfile = () => {
       </LinearGradient>
 
       <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
-        <Animated.View 
-          style={{ 
-            flex: 1, 
-            opacity: fadeAnim, 
-            transform: [{ translateY: slideAnim }] 
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
           }}
         >
           <KeyboardAwareScrollView
@@ -178,9 +198,17 @@ const EditProfile = () => {
                 onBlur={handleBlur("fullName")}
                 placeholder="Full Name"
                 editable={false}
-                LeftIcon={() => <Ionicons name="person-outline" size={20} color={colors.gray} />}
+                LeftIcon={() => (
+                  <Ionicons
+                    name="person-outline"
+                    size={20}
+                    color={colors.gray}
+                  />
+                )}
                 error={
-                  touched.fullName && errors.fullName ? errors.fullName : undefined
+                  touched.fullName && errors.fullName
+                    ? errors.fullName
+                    : undefined
                 }
               />
 
@@ -191,7 +219,9 @@ const EditProfile = () => {
                 placeholder="Email"
                 keyboardType="email-address"
                 editable={false}
-                LeftIcon={() => <Ionicons name="mail-outline" size={20} color={colors.gray} />}
+                LeftIcon={() => (
+                  <Ionicons name="mail-outline" size={20} color={colors.gray} />
+                )}
                 error={touched.email && errors.email ? errors.email : undefined}
               />
 
@@ -199,91 +229,109 @@ const EditProfile = () => {
                 value={values.phone}
                 onChangeText={handleChange("phone")}
                 onBlur={handleBlur("phone")}
-            placeholder="Phone Number"
-            keyboardType="phone-pad"
-            editable={false}
-            LeftIcon={() => <Ionicons name="call-outline" size={20} color={colors.gray} />}
-            error={touched.phone && errors.phone ? errors.phone : undefined}
-          />
+                placeholder="Phone Number"
+                keyboardType="phone-pad"
+                editable={false}
+                LeftIcon={() => (
+                  <Ionicons name="call-outline" size={20} color={colors.gray} />
+                )}
+                error={touched.phone && errors.phone ? errors.phone : undefined}
+              />
 
-          {/* Vehicle Type Selection */}
-          <View style={styles.selectContainer}>
-            <Text style={styles.selectLabel}>Vehicle Type</Text>
-            <View style={styles.optionsRow}>
-              {vehicleTypes.map((type) => (
-                <TouchableOpacity
-                  key={type}
-                  style={[
-                    styles.optionChip,
-                    selectedVehicleType === type && styles.optionChipSelected,
-                  ]}
-                  onPress={() => setSelectedVehicleType(type)}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      selectedVehicleType === type && styles.optionTextSelected,
-                    ]}
-                  >
-                    {type}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {/* Vehicle Type Selection */}
+              <View style={styles.selectContainer}>
+                <Text style={styles.selectLabel}>Vehicle Type</Text>
+                <View style={styles.optionsRow}>
+                  {vehicleTypes.map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[
+                        styles.optionChip,
+                        selectedVehicleType === type &&
+                          styles.optionChipSelected,
+                      ]}
+                      onPress={() => setSelectedVehicleType(type)}
+                    >
+                      <Text
+                        style={[
+                          styles.optionText,
+                          selectedVehicleType === type &&
+                            styles.optionTextSelected,
+                        ]}
+                      >
+                        {type}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <FormInput
+                value={values.vehicleNumber}
+                onChangeText={handleChange("vehicleNumber")}
+                onBlur={handleBlur("vehicleNumber")}
+                placeholder="Vehicle Number (e.g., ABC-1234)"
+                LeftIcon={() => (
+                  <Ionicons name="car-outline" size={20} color={colors.gray} />
+                )}
+                error={
+                  touched.vehicleNumber && errors.vehicleNumber
+                    ? errors.vehicleNumber
+                    : undefined
+                }
+              />
+
+              <FormInput
+                value={values.licenseNumber}
+                onChangeText={handleChange("licenseNumber")}
+                onBlur={handleBlur("licenseNumber")}
+                placeholder="Driving License Number"
+                LeftIcon={() => (
+                  <Ionicons name="card-outline" size={20} color={colors.gray} />
+                )}
+                error={
+                  touched.licenseNumber && errors.licenseNumber
+                    ? errors.licenseNumber
+                    : undefined
+                }
+              />
+
+              {/* Location Picker */}
+              <LocationPicker
+                label="Home Address"
+                value={location || undefined}
+                onLocationSelect={setLocation}
+                placeholder="Select your home address"
+              />
+
+              {/* Availability Selection */}
+              <View style={styles.selectContainer}>
+                <Text style={styles.selectLabel}>Availability</Text>
+                <View style={styles.optionsRow}>
+                  {availabilityOptions.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      style={[
+                        styles.optionChip,
+                        selectedAvailability === option &&
+                          styles.optionChipSelected,
+                      ]}
+                      onPress={() => setSelectedAvailability(option)}
+                    >
+                      <Text
+                        style={[
+                          styles.optionText,
+                          selectedAvailability === option &&
+                            styles.optionTextSelected,
+                        ]}
+                      >
+                        {option}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
             </View>
-          </View>
-
-          <FormInput
-            value={values.vehicleNumber}
-            onChangeText={handleChange("vehicleNumber")}
-            onBlur={handleBlur("vehicleNumber")}
-            placeholder="Vehicle Number (e.g., ABC-1234)"
-            LeftIcon={() => <Ionicons name="car-outline" size={20} color={colors.gray} />}
-            error={touched.vehicleNumber && errors.vehicleNumber ? errors.vehicleNumber : undefined}
-          />
-
-          <FormInput
-            value={values.licenseNumber}
-            onChangeText={handleChange("licenseNumber")}
-            onBlur={handleBlur("licenseNumber")}
-            placeholder="Driving License Number"
-            LeftIcon={() => <Ionicons name="card-outline" size={20} color={colors.gray} />}
-            error={touched.licenseNumber && errors.licenseNumber ? errors.licenseNumber : undefined}
-          />
-
-          {/* Location Picker */}
-          <LocationPicker
-            label="Home Address"
-            value={location || undefined}
-            onLocationSelect={setLocation}
-            placeholder="Select your home address"
-          />
-
-          {/* Availability Selection */}
-          <View style={styles.selectContainer}>
-            <Text style={styles.selectLabel}>Availability</Text>
-            <View style={styles.optionsRow}>
-              {availabilityOptions.map((option) => (
-                <TouchableOpacity
-                  key={option}
-                  style={[
-                    styles.optionChip,
-                    selectedAvailability === option && styles.optionChipSelected,
-                  ]}
-                  onPress={() => setSelectedAvailability(option)}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      selectedAvailability === option && styles.optionTextSelected,
-                    ]}
-                  >
-                    {option}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
 
             {/* Update Button */}
             <AppButton
@@ -293,7 +341,11 @@ const EditProfile = () => {
               disabled={isSubmitting}
             >
               {isSubmitting && (
-                <ActivityIndicator color="#fff" size="small" style={{ marginRight: 8 }} />
+                <ActivityIndicator
+                  color="#fff"
+                  size="small"
+                  style={{ marginRight: 8 }}
+                />
               )}
             </AppButton>
           </KeyboardAwareScrollView>
@@ -308,7 +360,7 @@ export default EditProfile;
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: "#FF6B35",
+    backgroundColor: colors.primary,
   },
   headerGradient: {
     paddingTop: 50,
@@ -383,8 +435,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lightGray,
   },
   optionChipSelected: {
-    backgroundColor: "#FF6B35",
-    borderColor: "#FF6B35",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   optionText: {
     fontFamily: Fonts.medium,

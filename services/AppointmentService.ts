@@ -1,14 +1,14 @@
 import { db } from "@/config/firebase";
 import {
-    addDoc,
-    collection,
-    doc,
-    getDocs,
-    onSnapshot,
-    query,
-    Timestamp,
-    updateDoc,
-    where,
+  addDoc,
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  query,
+  Timestamp,
+  updateDoc,
+  where,
 } from "firebase/firestore";
 import NotificationService from "./NotificationService";
 
@@ -30,17 +30,31 @@ export interface Appointment {
   deliveryId?: string;
   deliveryName?: string;
   deliveryImage?: string;
-  providerType?: "nurse" | "delivery" | "lab" | "other";
+  providerType?: "nurse" | "delivery" | "home_sampling" | "lab" | "other";
   userName: string;
   userImage?: string;
   appointmentDate: string; // Date in format YYYY-MM-DD
   appointmentTime: string; // Time in format HH:MM
   status: AppointmentStatus;
-  serviceType: string; // e.g., "Medicine Delivery", "Elderly Care"
+  serviceType: string; // e.g., "Medicine Delivery", "Elderly Care", "Home Sample Collection"
   notes?: string; // Additional notes from user
   address?: string; // Service location
   duration?: string; // e.g., "2 hours", "Full day"
   hourlyRate?: string;
+  // Lab test booking info (attached when booked via home sampling)
+  labBookingInfo?: {
+    labName: string;
+    selectedServices: Array<{ name?: string; title?: string; price?: string }>;
+    patientName: string;
+    patientEmail: string;
+    patientPhone: string;
+    patientAge: string;
+    patientAddress: string;
+    patientCity: string;
+    patientZipCode: string;
+    referringDoctor?: string;
+    totalAmount: string;
+  };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

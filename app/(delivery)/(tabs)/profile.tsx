@@ -8,7 +8,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+    Animated,
+    Image,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const DeliveryProfile = () => {
@@ -39,7 +48,10 @@ const DeliveryProfile = () => {
     const additionalInfo = user?.additionalInfo as DeliveryInfo | undefined;
     const firstName = user?.firstname || "";
     const lastName = user?.lastname || "";
-    const fullName = `${firstName} ${lastName}`.trim() || user?.email?.split("@")[0] || "Delivery Person";
+    const fullName =
+      `${firstName} ${lastName}`.trim() ||
+      user?.email?.split("@")[0] ||
+      "Delivery Person";
     const profileImage = additionalInfo?.profileImage || null;
     const email = user?.email || "delivery@healthnest.com";
     const vehicleType = additionalInfo?.vehicleType || null;
@@ -76,20 +88,21 @@ const DeliveryProfile = () => {
       });
     } catch (error: any) {
       toast.show({
-        type: error.type || 'error',
-        text1: error.text1 || 'Logout Failed',
-        text2: error.text2 || error.message || "Logout failed. Please try again.",
+        type: error.type || "error",
+        text1: error.text1 || "Logout Failed",
+        text2:
+          error.text2 || error.message || "Logout failed. Please try again.",
       });
     }
   };
 
   return (
     <View style={styles.mainContainer}>
-      <StatusBar barStyle="light-content" backgroundColor="#FF6B35" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       {/* Premium Gradient Header */}
       <LinearGradient
-        colors={['#FF6B35', '#FF8C5A', '#FFA07A']}
+        colors={[colors.primary, "#00B976", "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -99,9 +112,13 @@ const DeliveryProfile = () => {
             <Text style={styles.headerTitle}>Delivery Profile</Text>
             <TouchableOpacity
               style={styles.settingsButton}
-              onPress={() => router.push('/(delivery)/edit-profile')}
+              onPress={() => router.push("/(delivery)/edit-profile")}
             >
-              <Ionicons name="settings-outline" size={24} color={colors.white} />
+              <Ionicons
+                name="settings-outline"
+                size={24}
+                color={colors.white}
+              />
             </TouchableOpacity>
           </View>
 
@@ -114,7 +131,7 @@ const DeliveryProfile = () => {
               />
             ) : (
               <View style={styles.headerAvatarPlaceholder}>
-                <Ionicons name="bicycle" size={36} color="#FF6B35" />
+                <Ionicons name="bicycle" size={36} color={colors.primary} />
               </View>
             )}
             <View style={styles.headerProfileInfo}>
@@ -126,9 +143,16 @@ const DeliveryProfile = () => {
                   <Text style={styles.headerBadgeText}>DELIVERY</Text>
                 </View>
                 {deliveryInfo.vehicleType && (
-                  <View style={[styles.headerBadge, { backgroundColor: 'rgba(255,255,255,0.3)' }]}>
+                  <View
+                    style={[
+                      styles.headerBadge,
+                      { backgroundColor: "rgba(255,255,255,0.3)" },
+                    ]}
+                  >
                     <Ionicons name="car" size={12} color={colors.white} />
-                    <Text style={styles.headerBadgeText}>{deliveryInfo.vehicleType}</Text>
+                    <Text style={styles.headerBadgeText}>
+                      {deliveryInfo.vehicleType}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -143,27 +167,51 @@ const DeliveryProfile = () => {
           contentContainerStyle={styles.scrollContainer}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+          >
             {/* Quick Info Section */}
-            {(deliveryInfo.vehicleNumber || deliveryInfo.availability || deliveryInfo.licenseNumber) && (
+            {(deliveryInfo.vehicleNumber ||
+              deliveryInfo.availability ||
+              deliveryInfo.licenseNumber) && (
               <View style={styles.quickInfoCard}>
                 {deliveryInfo.vehicleNumber && (
                   <View style={styles.quickInfoItem}>
-                    <Ionicons name="car-outline" size={18} color={colors.primary} />
-                    <Text style={styles.quickInfoText}>Vehicle: {deliveryInfo.vehicleNumber}</Text>
+                    <Ionicons
+                      name="car-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.quickInfoText}>
+                      Vehicle: {deliveryInfo.vehicleNumber}
+                    </Text>
                   </View>
                 )}
                 {deliveryInfo.licenseNumber && (
                   <View style={styles.quickInfoItem}>
-                    <Ionicons name="card-outline" size={18} color={colors.primary} />
-                    <Text style={styles.quickInfoText}>License: {deliveryInfo.licenseNumber}</Text>
+                    <Ionicons
+                      name="card-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.quickInfoText}>
+                      License: {deliveryInfo.licenseNumber}
+                    </Text>
                   </View>
                 )}
                 {deliveryInfo.availability && (
                   <View style={styles.quickInfoItem}>
-                    <Ionicons name="calendar-outline" size={18} color={colors.primary} />
-                    <Text style={styles.quickInfoText}>{deliveryInfo.availability}</Text>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.quickInfoText}>
+                      {deliveryInfo.availability}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -173,9 +221,14 @@ const DeliveryProfile = () => {
             {(deliveryInfo.address || deliveryInfo.city) && (
               <View style={styles.quickInfoCard}>
                 <View style={styles.quickInfoItem}>
-                  <Ionicons name="location-outline" size={18} color={colors.primary} />
+                  <Ionicons
+                    name="location-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
                   <Text style={styles.quickInfoText} numberOfLines={2}>
-                    {deliveryInfo.address}{deliveryInfo.city ? `, ${deliveryInfo.city}` : ""}
+                    {deliveryInfo.address}
+                    {deliveryInfo.city ? `, ${deliveryInfo.city}` : ""}
                   </Text>
                 </View>
               </View>
@@ -186,22 +239,40 @@ const DeliveryProfile = () => {
               <Text style={styles.sectionTitle}>Account</Text>
               <View style={styles.sectionContent}>
                 <ProfileOptions
-                  leftIcon={<Ionicons name="person-outline" size={22} color={colors.primary} />}
+                  leftIcon={
+                    <Ionicons
+                      name="person-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  }
                   title="Edit Profile"
                   description="Update personal details"
-                  onPress={() => router.push('/(delivery)/edit-profile')}
+                  onPress={() => router.push("/(delivery)/edit-profile")}
                 />
                 <ProfileOptions
-                  leftIcon={<Ionicons name="document-text-outline" size={22} color={colors.primary} />}
+                  leftIcon={
+                    <Ionicons
+                      name="document-text-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  }
                   title="Additional Info"
                   description="View or update extra profile details"
-                  onPress={() => router.push('/(protected)/additional-info')}
+                  onPress={() => router.push("/(protected)/additional-info")}
                 />
                 <ProfileOptions
-                  leftIcon={<Ionicons name="trash-outline" size={22} color={colors.danger} />}
+                  leftIcon={
+                    <Ionicons
+                      name="trash-outline"
+                      size={22}
+                      color={colors.danger}
+                    />
+                  }
                   title="Delete Account"
                   description="Permanently remove your account"
-                  onPress={() => router.push('/(delivery)/delete-account')}
+                  onPress={() => router.push("/(delivery)/delete-account")}
                   showBorder={false}
                 />
               </View>
@@ -212,27 +283,41 @@ const DeliveryProfile = () => {
               <Text style={styles.sectionTitle}>Support</Text>
               <View style={styles.sectionContent}>
                 <ProfileOptions
-                  leftIcon={<Ionicons name="help-circle-outline" size={22} color={colors.primary} />}
+                  leftIcon={
+                    <Ionicons
+                      name="help-circle-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  }
                   title="Help & Support"
                   description="Get assistance and support"
-                  onPress={() => router.push('/(delivery)/help')}
+                  onPress={() => router.push("/(delivery)/help")}
                 />
                 <ProfileOptions
-                  leftIcon={<Ionicons name="information-circle-outline" size={22} color={colors.primary} />}
+                  leftIcon={
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  }
                   title="About App"
                   description="App version and details"
-                  onPress={() => router.push('/(delivery)/about')}
+                  onPress={() => router.push("/(delivery)/about")}
                   showBorder={false}
                 />
               </View>
             </View>
 
             {/* Logout */}
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
               <Ionicons name="log-out" size={20} color={colors.white} />
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
-
           </Animated.View>
         </ScrollView>
       </SafeAreaView>
@@ -251,7 +336,7 @@ export default DeliveryProfile;
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: '#FF6B35',
+    backgroundColor: colors.primary,
   },
 
   headerGradient: {
@@ -263,13 +348,13 @@ const styles = StyleSheet.create({
   },
 
   headerContent: {
-    width: '100%',
+    width: "100%",
   },
 
   headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 20,
   },
 
@@ -283,14 +368,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   headerProfileSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
 
   headerAvatar: {
@@ -306,10 +391,10 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     backgroundColor: colors.white,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.5)',
+    borderColor: "rgba(255,255,255,0.5)",
   },
 
   headerProfileInfo: {
@@ -327,20 +412,20 @@ const styles = StyleSheet.create({
   headerEmail: {
     fontSize: 14,
     fontFamily: Fonts.regular,
-    color: 'rgba(255,255,255,0.8)',
+    color: "rgba(255,255,255,0.8)",
     marginBottom: 8,
   },
 
   headerBadges: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
   },
 
   headerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -356,7 +441,7 @@ const styles = StyleSheet.create({
 
   contentContainer: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: "#F8F9FA",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     marginTop: -10,

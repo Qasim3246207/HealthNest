@@ -12,14 +12,14 @@ service cloud.firestore {
                    || request.auth == null;
 
       // Allow list for authenticated users (development convenience).
-      // NOTE: In production you should restrict this to admin users only.
       allow list: if request.auth != null;
 
       // Allow create during registration (user creates their own document)
       allow create: if request.auth != null && request.auth.uid == userId;
 
-      // Allow update if authenticated and updating own document
-      allow update: if request.auth != null && request.auth.uid == userId;
+      // Allow update if authenticated and updating own document OR admin
+      allow update: if request.auth != null
+                       && (request.auth.uid == userId || request.auth.token.admin == true);
 
       // Don't allow delete
       allow delete: if false;
@@ -30,11 +30,10 @@ service cloud.firestore {
       // Allow create during registration (owner only)
       allow create: if request.auth != null && request.auth.uid == userId;
 
-      // Allow get by owner or by admin users (set via custom claim `admin`)
+      // Allow get by owner or by admin
       allow get: if request.auth != null && (request.auth.uid == userId || request.auth.token.admin == true);
 
       // Allow list for authenticated users (development convenience).
-      // NOTE: In production you should restrict this to admin users only.
       allow list: if request.auth != null;
 
       // Allow delete by owner or admin (used when moving to `users` collection)
@@ -45,98 +44,77 @@ service cloud.firestore {
     }
     
     // Password Reset OTPs collection
-    // NOTE: For development we allow creation so the client can write OTP docs.
-    // Reads/updates/deletes are restricted to the authenticated owner (the user UID stored on the document).
-    // In production you should prefer a server-side callable function instead of allowing unauthenticated
-    // writes or reads to this collection.
+    // The client writes OTP docs during password-reset (user may be unauthenticated).
+    // setDoc is used which may create OR overwrite, so both create and update must allow it.
     match /passwordResetOTPs/{docId} {
-      // Allow creation so the client can save generated OTPs for dev verification.
-      allow create: if true;
+      // Allow create and update so setDoc works even when a doc already exists
+      // (e.g. user re-sends OTP).
+      allow create, update: if true;
 
-      // Only allow read/update/delete for authenticated users whose UID matches the OTP doc's uid.
-      allow read, update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      // Allow read/delete for authenticated users whose UID matches the doc's uid.
+      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // Public phone index: maps normalized phone -> { uid, email }
-    // Purpose: allow unauthenticated lookups by exact phone doc ID (no list queries),
-    // so clients can verify a phone belongs to an account without exposing the whole users collection.
     match /publicPhoneIndex/{phoneId} {
-      // Allow getting a specific phone-id document from the client (unauthenticated),
-      // but disallow listing all phone index docs.
+      // Allow getting a specific phone-id document (unauthenticated for lookups).
       allow get: if true;
       allow list: if false;
 
-      // Creation allowed only by authenticated user and must set uid equal to their auth.uid.
+      // Allow create by authenticated user; uid field must match their auth.uid.
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
 
       // Allow update/delete only by the owning user.
       allow update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
+    // Delivery Persons availability collection
+    match /deliveryPersons/{userId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if false;
+    }
+
     // Conversations collection for chat
     match /conversations/{conversationId} {
-      // Allow read/write if authenticated (development)
       allow read, write: if request.auth != null;
     }
 
     // Messages collection for chat messages
     match /messages/{messageId} {
-      // Allow read/write if authenticated (development)
       allow read, write: if request.auth != null;
     }
 
     // Notifications collection
     match /notifications/{notificationId} {
-      // Allow read/write if authenticated (development)
       allow read, write: if request.auth != null;
     }
 
     // Appointments collection
     match /appointments/{appointmentId} {
-      // Allow read if user is the patient or the nurse in the appointment
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users (patients booking appointments)
       allow create: if request.auth != null;
-      
-      // Allow update for authenticated users who are involved in the appointment
       allow update: if request.auth != null;
-      
-      // Don't allow delete (appointments should be cancelled instead)
       allow delete: if false;
     }
 
     // Lab Test Requests collection
     match /labTestRequests/{requestId} {
-      // Allow read if user is the patient or the lab
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users (patients booking tests)
       allow create: if request.auth != null;
-      
-      // Allow update for authenticated users who are involved
       allow update: if request.auth != null;
-      
-      // Don't allow delete (requests should be cancelled instead)
       allow delete: if false;
     }
 
     // Medical Records collection
     match /medicalRecords/{recordId} {
-      // Allow read if user is the owner of the record
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated providers (labs, nurses, doctors)
       allow create: if request.auth != null;
-      
-      // Allow update for record owner or provider
       allow update: if request.auth != null;
-      
-      // Allow delete for record owner only
       allow delete: if request.auth != null;
     }
 
-    // Nurse Chats collection (reusing conversations pattern)
+    // Nurse Chats collection
     match /nurseConversations/{conversationId} {
       allow read, write: if request.auth != null;
     }
@@ -148,88 +126,51 @@ service cloud.firestore {
 
     // Payments collection
     match /payments/{paymentId} {
-      // Allow read if user is the owner of the payment
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users
       allow create: if request.auth != null;
-      
-      // Allow update (for status changes)
       allow update: if request.auth != null;
-      
-      // Don't allow delete
       allow delete: if false;
     }
 
     // BNPL Applications collection
     match /bnplApplications/{applicationId} {
-      // Allow read if user is the applicant or admin
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users
       allow create: if request.auth != null;
-      
-      // Allow update (for admin approval/rejection)
       allow update: if request.auth != null;
-      
-      // Don't allow delete
       allow delete: if false;
     }
 
     // BNPL Installments collection
     match /bnplInstallments/{installmentId} {
-      // Allow read/write for authenticated users
       allow read, write: if request.auth != null;
     }
 
     // Verification Requests collection
     match /verificationRequests/{requestId} {
-      // Allow read if user is the owner or admin
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users
       allow create: if request.auth != null;
-      
-      // Allow update (for admin approval/rejection)
       allow update: if request.auth != null;
-      
-      // Don't allow delete
       allow delete: if false;
     }
 
     // Feedbacks collection
     match /feedbacks/{feedbackId} {
-      // Allow read for authenticated users (public feedback visible to all)
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users
       allow create: if request.auth != null;
-      
-      // Allow update (for provider response)
       allow update: if request.auth != null;
-      
-      // Don't allow delete
       allow delete: if false;
     }
 
     // Complaints collection
     match /complaints/{complaintId} {
-      // Allow read if user is the owner or admin
       allow read: if request.auth != null;
-      
-      // Allow create for authenticated users
       allow create: if request.auth != null;
-      
-      // Allow update (for admin status changes)
       allow update: if request.auth != null;
-      
-      // Don't allow delete
       allow delete: if false;
     }
 
     // Scheduled Reminders collection
     match /scheduledReminders/{reminderId} {
-      // Allow read/write for authenticated users
       allow read, write: if request.auth != null;
     }
   }

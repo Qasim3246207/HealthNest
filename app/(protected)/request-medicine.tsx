@@ -1,35 +1,66 @@
 import DeliveryFilterButtons from "@/component/DeliveryFilterButtons";
-import DeliveryPersonCard, { DeliveryPerson } from "@/component/DeliveryPersonCard";
+import DeliveryPersonCard, {
+    DeliveryPerson,
+} from "@/component/DeliveryPersonCard";
 import { appStyles, colors, Fonts, sizes } from "@/constant/theme";
-import { DeliveryInfo, useAuthContext, User } from "@/hooks/useFirebaseAuth";
+import {
+    DeliveryInfo,
+    HomeSamplingInfo,
+    useAuthContext,
+    User,
+} from "@/hooks/useFirebaseAuth";
 import AppointmentService from "@/services/AppointmentService";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
 
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import {
-  ActivityIndicator,
-  Animated,
-  FlatList,
-  RefreshControl,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Animated,
+    FlatList,
+    RefreshControl,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const RequestMedicine = () => {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    mode?: string;
+    labName?: string;
+    selectedServices?: string;
+    patientName?: string;
+    patientEmail?: string;
+    patientPhone?: string;
+    patientAge?: string;
+    patientAddress?: string;
+    patientCity?: string;
+    patientZipCode?: string;
+    referringDoctor?: string;
+    notes?: string;
+    totalAmount?: string;
+  }>();
+  const isHomeSampling = params.mode === "home_sampling";
   const { getAllUsers, user } = useAuthContext();
   const [filter, setFilter] = useState<"all" | "available">("all");
   const [deliveryPersons, setDeliveryPersons] = useState<DeliveryPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeAppointments, setActiveAppointments] = useState<Set<string>>(new Set());
+  const [activeAppointments, setActiveAppointments] = useState<Set<string>>(
+    new Set(),
+  );
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -59,27 +90,34 @@ const RequestMedicine = () => {
         // Get delivery persons with accepted appointments
         const activeDeliveryIds = new Set<string>();
         appointments.forEach((apt) => {
-          if (apt.providerType === "delivery" && apt.status === "accepted" && apt.deliveryId) {
+          if (
+            apt.providerType === "delivery" &&
+            apt.status === "accepted" &&
+            apt.deliveryId
+          ) {
             activeDeliveryIds.add(apt.deliveryId);
           }
         });
         setActiveAppointments(activeDeliveryIds);
-      }
+      },
     );
 
     return () => unsubscribe();
   }, [user]);
 
-  // Fetch delivery persons from Firebase with dynamic ratings
+  // Fetch delivery/home sampling persons from Firebase with dynamic ratings
   const fetchDeliveryPersons = useCallback(async () => {
     try {
-      const users = await getAllUsers("Medicine Delivery");
+      const roleFilter = isHomeSampling ? "Home Sampling" : "Medicine Delivery";
+      const users = await getAllUsers(roleFilter);
       const deliveryData: DeliveryPerson[] = await Promise.all(
         users
           .filter((user: User) => user.profileCompleted && user.additionalInfo)
           .map(async (user: User, index: number) => {
-            const info = user.additionalInfo as DeliveryInfo;
-            const fullName = `${user.firstname || ""} ${user.lastname || ""}`.trim() || "Delivery Person";
+            const info = user.additionalInfo as DeliveryInfo | HomeSamplingInfo;
+            const fullName =
+              `${user.firstname || ""} ${user.lastname || ""}`.trim() ||
+              (isHomeSampling ? "Sample Collector" : "Delivery Person");
 
             // Default available UNLESS explicitly marked as unavailable
             const isAvailable =
@@ -91,12 +129,12 @@ const RequestMedicine = () => {
             let rating = 0;
             let totalDeliveries = 0;
             try {
-              const ratingStats = await FeedbackComplaintService.getProviderRatingStats(user.uid);
+              const ratingStats =
+                await FeedbackComplaintService.getProviderRatingStats(user.uid);
               rating = ratingStats.averageRating || 0;
-              // Use reviews count as proxy for deliveries
               totalDeliveries = ratingStats.totalReviews || 0;
             } catch (err) {
-              console.log("No ratings for delivery person:", user.uid);
+              console.log("No ratings for person:", user.uid);
             }
 
             return {
@@ -106,13 +144,17 @@ const RequestMedicine = () => {
               rating,
               totalDeliveries,
               isAvailable,
-              deliveryTime: "20-30 min",
+              deliveryTime: isHomeSampling ? "30-45 min" : "20-30 min",
               distance: info.city || "N/A",
-              vehicleType: info.vehicleType || "N/A",
-              vehicleNumber: info.vehicleNumber || "",
+              vehicleType: isHomeSampling
+                ? (info as HomeSamplingInfo).qualification || "Certified"
+                : (info as DeliveryInfo).vehicleType || "N/A",
+              vehicleNumber: isHomeSampling
+                ? (info as HomeSamplingInfo).experience || ""
+                : (info as DeliveryInfo).vehicleNumber || "",
               uid: user.uid,
             };
-          })
+          }),
       );
 
       setDeliveryPersons(deliveryData);
@@ -132,8 +174,6 @@ const RequestMedicine = () => {
     setRefreshing(true);
     fetchDeliveryPersons();
   }, [fetchDeliveryPersons]);
-
-
 
   // Filter based on active filter
   const filteredPersons = useMemo(() => {
@@ -171,20 +211,39 @@ const RequestMedicine = () => {
   };
 
   const handleBook = (person: DeliveryPerson & { uid?: string }) => {
-    // Navigate to delivery profile where booking modal can be opened
+    // Build base params
+    const navParams: any = {
+      id: person.uid || person.id.toString(),
+      name: person.name,
+      avatar: person.avatar,
+      rating: person.rating.toString(),
+      totalDeliveries: person.totalDeliveries.toString(),
+      isAvailable: person.isAvailable.toString(),
+      deliveryTime: person.deliveryTime,
+      distance: person.distance,
+      openBooking: "true",
+    };
+
+    // If home sampling with lab booking data, pass it along
+    if (isHomeSampling && params.labName) {
+      navParams.isHomeSamplingBooking = "true";
+      navParams.labName = params.labName;
+      navParams.selectedServices = params.selectedServices;
+      navParams.patientName = params.patientName;
+      navParams.patientEmail = params.patientEmail;
+      navParams.patientPhone = params.patientPhone;
+      navParams.patientAge = params.patientAge;
+      navParams.patientAddress = params.patientAddress;
+      navParams.patientCity = params.patientCity;
+      navParams.patientZipCode = params.patientZipCode;
+      navParams.referringDoctor = params.referringDoctor;
+      navParams.notes = params.notes;
+      navParams.totalAmount = params.totalAmount;
+    }
+
     router.push({
       pathname: "/(protected)/delivery-profile",
-      params: {
-        id: person.uid || person.id.toString(),
-        name: person.name,
-        avatar: person.avatar,
-        rating: person.rating.toString(),
-        totalDeliveries: person.totalDeliveries.toString(),
-        isAvailable: person.isAvailable.toString(),
-        deliveryTime: person.deliveryTime,
-        distance: person.distance,
-        openBooking: "true",
-      },
+      params: navParams,
     });
   };
 
@@ -193,7 +252,11 @@ const RequestMedicine = () => {
       <View style={[styles.mainContainer, styles.loadingContainer]}>
         <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading delivery persons...</Text>
+        <Text style={styles.loadingText}>
+          {isHomeSampling
+            ? "Loading sample collectors..."
+            : "Loading delivery persons..."}
+        </Text>
       </View>
     );
   }
@@ -215,17 +278,21 @@ const RequestMedicine = () => {
           >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Request Medicine</Text>
+          <Text style={styles.headerTitle}>
+            {isHomeSampling ? "Home Sampling" : "Request Medicine"}
+          </Text>
           <View style={styles.headerIcon}>
             <Ionicons
-              name="medical"
+              name={isHomeSampling ? "flask" : "medical"}
               size={22}
               color="rgba(255,255,255,0.9)"
             />
           </View>
         </View>
         <Text style={styles.headerSubtitle}>
-          Select a delivery person to chat and request medicine
+          {isHomeSampling
+            ? "Select a sample collector for home lab sample collection"
+            : "Select a delivery person to chat and request medicine"}
         </Text>
       </LinearGradient>
 
@@ -245,12 +312,13 @@ const RequestMedicine = () => {
 
           {/* Results Counter */}
           <Text style={[appStyles.bodyText, styles.subtitle]}>
-            Showing {filteredPersons.length} delivery person
+            Showing {filteredPersons.length}{" "}
+            {isHomeSampling ? "sample collector" : "delivery person"}
             {filteredPersons.length !== 1 ? "s" : ""}
           </Text>
 
           {/* Delivery List */}
-            <FlatList
+          <FlatList
             data={filteredPersons}
             keyExtractor={(item) => item.id.toString()}
             renderItem={({ item }) => (
@@ -259,7 +327,9 @@ const RequestMedicine = () => {
                 onPress={() => handlePersonPress(item)}
                 onViewProfile={() => handleViewProfile(item)}
                 onBook={() => handleBook(item)}
-                hasActiveAppointment={activeAppointments.has((item as any).uid || "")}
+                hasActiveAppointment={activeAppointments.has(
+                  (item as any).uid || "",
+                )}
               />
             )}
             contentContainerStyle={styles.listContent}
@@ -275,10 +345,16 @@ const RequestMedicine = () => {
               <View style={styles.emptyContainer}>
                 <Text style={appStyles.h2}>
                   {deliveryPersons.length === 0
-                    ? "No delivery persons registered"
+                    ? isHomeSampling
+                      ? "No sample collectors registered"
+                      : "No delivery persons registered"
                     : filter === "available"
-                    ? "No available delivery persons"
-                    : "No delivery persons found"}
+                      ? isHomeSampling
+                        ? "No available sample collectors"
+                        : "No available delivery persons"
+                      : isHomeSampling
+                        ? "No sample collectors found"
+                        : "No delivery persons found"}
                 </Text>
               </View>
             }

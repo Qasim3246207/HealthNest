@@ -7,6 +7,7 @@ import {
     ActivityIndicator,
     Animated,
     Dimensions,
+    Image,
     Platform,
     StatusBar,
     StyleSheet,
@@ -22,10 +23,12 @@ import AppButton from "@/component/AppButton";
 import AuthHeader from "@/component/AuthHeader";
 import FormCard from "@/component/FormCard";
 import FormInput from "@/component/FormInput";
+import LocationPicker, { LocationData } from "@/component/LocationPicker";
 import PhoneInput from "@/component/PhoneInput";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import * as ImagePicker from "expo-image-picker";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
@@ -62,7 +65,42 @@ const roleOptions = [
   { label: "Lab", value: "Lab" },
   { label: "Nurse", value: "Nurse" },
   { label: "Medicine Delivery", value: "Medicine Delivery" },
+  { label: "Home Sampling", value: "Home Sampling" },
 ];
+
+// ----------------------
+// Home Sampling dropdown data
+// ----------------------
+const samplingQualifications = [
+  "Phlebotomy Certified",
+  "MLT (Medical Lab Technician)",
+  "DMLT",
+  "B.Sc. MLT",
+  "Nursing Diploma",
+  "Paramedic",
+  "Other",
+];
+const samplingExperiences = [
+  "Less than 1 year",
+  "1-2 years",
+  "2-3 years",
+  "3-5 years",
+  "5+ years",
+];
+const availabilityOptions = [
+  "Full Time",
+  "Part Time",
+  "Weekends Only",
+  "Flexible",
+];
+const qualificationDropdownData = samplingQualifications.map((q) => ({
+  label: q,
+  value: q,
+}));
+const experienceDropdownData = samplingExperiences.map((e) => ({
+  label: e,
+  value: e,
+}));
 
 // ----------------------
 // Component
@@ -75,6 +113,13 @@ export default function SignupScreen() {
   const [showPicker, setShowPicker] = useState(false);
   const [countryCode, setCountryCode] = useState("+92");
   const [countryFlag, setCountryFlag] = useState("🇵🇰");
+
+  // Home sampling extra fields
+  const [selectedQualification, setSelectedQualification] = useState("");
+  const [selectedExperience, setSelectedExperience] = useState("");
+  const [selectedAvailability, setSelectedAvailability] = useState("");
+  const [hsLocation, setHsLocation] = useState<LocationData | null>(null);
+  const [hsCertImage, setHsCertImage] = useState<string | null>(null);
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -116,8 +161,51 @@ export default function SignupScreen() {
 
     onSubmit: async (values, { setSubmitting }) => {
       try {
+        const isHS = values.role === "Home Sampling";
+
+        // Validate home sampling extra fields
+        if (isHS) {
+          if (!selectedQualification) {
+            showToast("Please select your qualification", "error");
+            return;
+          }
+          if (!selectedExperience) {
+            showToast("Please select your experience", "error");
+            return;
+          }
+          if (!selectedAvailability) {
+            showToast("Please select your availability", "error");
+            return;
+          }
+          if (!hsLocation) {
+            showToast("Please select your address", "error");
+            return;
+          }
+        }
+
         const formattedPhone = `${countryCode}${values.phoneNumber}`;
-        const payload = { ...values, phoneNumber: formattedPhone };
+        const payload: any = { ...values, phoneNumber: formattedPhone };
+
+        // Attach home sampling data if applicable
+        if (isHS) {
+          payload.homeSamplingData = {
+            qualification: selectedQualification,
+            experience: selectedExperience,
+            availability: selectedAvailability,
+            address: hsLocation!.address,
+            city: hsLocation!.city,
+            coordinates:
+              hsLocation!.latitude && hsLocation!.longitude
+                ? {
+                    latitude: hsLocation!.latitude,
+                    longitude: hsLocation!.longitude,
+                  }
+                : null,
+            certification: hsCertImage,
+            profileImage: null,
+          };
+        }
+
         const res = await register(payload);
         // After successful register, navigate to OTP verification screen so user sees verification flow
         if (res && (res.requiresVerification || res.success !== false)) {
@@ -168,7 +256,7 @@ export default function SignupScreen() {
         fadeAnim={fadeAnim}
       />
 
-      <SafeAreaView edges={['bottom']} style={styles.contentContainer}>
+      <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
         <KeyboardAwareScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
@@ -177,15 +265,22 @@ export default function SignupScreen() {
           extraScrollHeight={120}
           keyboardShouldPersistTaps="handled"
         >
-          <FormCard animatedStyle={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }} style={styles.formCard}>
-
+          <FormCard
+            animatedStyle={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+            style={styles.formCard}
+          >
             <FormInput
               label="First Name"
               LeftIcon={Person}
               value={values.firstname}
               onChangeText={handleChange("firstname")}
               onBlur={handleBlur("firstname")}
-              error={touched.firstname && errors.firstname ? errors.firstname : ""}
+              error={
+                touched.firstname && errors.firstname ? errors.firstname : ""
+              }
               placeholder="Enter your first name"
             />
 
@@ -217,7 +312,11 @@ export default function SignupScreen() {
               value={values.phoneNumber}
               onChangeText={(text) => setFieldValue("phoneNumber", text)}
               onBlur={() => handleBlur("phoneNumber")}
-              error={touched.phoneNumber && errors.phoneNumber ? errors.phoneNumber : ""}
+              error={
+                touched.phoneNumber && errors.phoneNumber
+                  ? errors.phoneNumber
+                  : ""
+              }
               countryCode={countryCode}
               countryFlag={countryFlag}
               onCountryChange={(code, flag) => {
@@ -285,16 +384,25 @@ export default function SignupScreen() {
                   setFieldTouched("dateOfBirth", true);
                 }}
               >
-                <Text style={[styles.dateValue, !values.dateOfBirth && styles.datePlaceholder]}>
+                <Text
+                  style={[
+                    styles.dateValue,
+                    !values.dateOfBirth && styles.datePlaceholder,
+                  ]}
+                >
                   {values.dateOfBirth
                     ? new Date(values.dateOfBirth).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })
                     : "Select your date of birth"}
                 </Text>
-                <Ionicons name="calendar-outline" size={24} color={colors.primary} />
+                <Ionicons
+                  name="calendar-outline"
+                  size={24}
+                  color={colors.primary}
+                />
               </TouchableOpacity>
             </View>
 
@@ -317,12 +425,155 @@ export default function SignupScreen() {
               />
             )}
 
+            {/* HOME SAMPLING EXTRA FIELDS */}
+            {values.role === "Home Sampling" && (
+              <View style={styles.hsSectionContainer}>
+                <View style={styles.hsSectionHeader}>
+                  <Ionicons
+                    name="flask-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.hsSectionTitle}>Sampling Details</Text>
+                </View>
+
+                <FormInput
+                  label="Qualification"
+                  placeholder="Select your qualification"
+                  isDropdown
+                  data={qualificationDropdownData}
+                  value={selectedQualification}
+                  onDropdownChange={(item) =>
+                    setSelectedQualification(item.value)
+                  }
+                  RightIcon={
+                    <Ionicons
+                      name="chevron-down"
+                      size={20}
+                      color={colors.gray}
+                    />
+                  }
+                />
+
+                <FormInput
+                  label="Experience"
+                  placeholder="Select your experience"
+                  isDropdown
+                  data={experienceDropdownData}
+                  value={selectedExperience}
+                  onDropdownChange={(item) => setSelectedExperience(item.value)}
+                  RightIcon={
+                    <Ionicons
+                      name="chevron-down"
+                      size={20}
+                      color={colors.gray}
+                    />
+                  }
+                />
+
+                {/* Availability Chips */}
+                <View style={{ marginTop: 12 }}>
+                  <Text style={styles.hsChipLabel}>Availability</Text>
+                  <View style={styles.hsChipRow}>
+                    {availabilityOptions.map((opt) => (
+                      <TouchableOpacity
+                        key={opt}
+                        style={[
+                          styles.hsChip,
+                          selectedAvailability === opt && styles.hsChipSelected,
+                        ]}
+                        onPress={() => setSelectedAvailability(opt)}
+                      >
+                        <Text
+                          style={[
+                            styles.hsChipText,
+                            selectedAvailability === opt &&
+                              styles.hsChipTextSelected,
+                          ]}
+                        >
+                          {opt}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Location Picker */}
+                <LocationPicker
+                  label="Your Address"
+                  value={hsLocation || undefined}
+                  onLocationSelect={(loc) => setHsLocation(loc)}
+                  placeholder="Select your address"
+                />
+
+                {/* Certification Upload */}
+                <View style={{ marginTop: 12 }}>
+                  <Text style={styles.hsChipLabel}>
+                    Upload Certification (Optional)
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.hsCertButton}
+                    onPress={async () => {
+                      const { status } =
+                        await ImagePicker.requestMediaLibraryPermissionsAsync();
+                      if (status !== "granted") return;
+                      const result = await ImagePicker.launchImageLibraryAsync({
+                        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                        allowsEditing: true,
+                        quality: 0.8,
+                      });
+                      if (!result.canceled && result.assets[0]) {
+                        setHsCertImage(result.assets[0].uri);
+                      }
+                    }}
+                  >
+                    {hsCertImage ? (
+                      <View style={styles.hsCertPreview}>
+                        <Image
+                          source={{ uri: hsCertImage }}
+                          style={styles.hsCertImage}
+                        />
+                        <View style={styles.hsCertOverlay}>
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={20}
+                            color={colors.primary}
+                          />
+                          <Text style={styles.hsCertOverlayText}>
+                            Tap to change
+                          </Text>
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={styles.hsCertPlaceholder}>
+                        <Ionicons
+                          name="cloud-upload-outline"
+                          size={30}
+                          color={colors.primary}
+                        />
+                        <Text style={styles.hsCertPlaceholderTitle}>
+                          Upload Certificate
+                        </Text>
+                        <Text style={styles.hsCertPlaceholderSub}>
+                          Tap to select image
+                        </Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
 
             {/* SUBMIT BUTTON */}
             <AppButton
               onPress={() => handleSubmit()}
               disabled={!isValid || isSubmitting}
-              containerStyle={[styles.submitButton, (!isValid || isSubmitting) ? styles.submitButtonDisabled : undefined]}
+              containerStyle={[
+                styles.submitButton,
+                !isValid || isSubmitting
+                  ? styles.submitButtonDisabled
+                  : undefined,
+              ]}
               gradientColors={[colors.primary, "#00D68F"]}
             >
               {isSubmitting ? (
@@ -330,7 +581,12 @@ export default function SignupScreen() {
               ) : (
                 <>
                   <Text style={styles.submitButtonText}>Sign Up</Text>
-                  <Ionicons name="arrow-forward" size={20} color="#fff" style={{ marginLeft: 8 }} />
+                  <Ionicons
+                    name="arrow-forward"
+                    size={20}
+                    color="#fff"
+                    style={{ marginLeft: 8 }}
+                  />
                 </>
               )}
             </AppButton>
@@ -355,7 +611,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   headerGradient: {
-    paddingTop: Platform.OS === 'ios' ? 60 : StatusBar.currentHeight ? StatusBar.currentHeight + 20 : 40,
+    paddingTop:
+      Platform.OS === "ios"
+        ? 60
+        : StatusBar.currentHeight
+          ? StatusBar.currentHeight + 20
+          : 40,
     paddingBottom: 35,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
@@ -493,5 +754,105 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: Fonts.bold,
     color: colors.primary,
+  },
+  // Home Sampling expanded section styles
+  hsSectionContainer: {
+    marginTop: 20,
+    backgroundColor: colors.primary + "08",
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.primary + "20",
+  },
+  hsSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  hsSectionTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    color: colors.primary,
+  },
+  hsChipLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    color: colors.primary,
+    marginBottom: 8,
+  },
+  hsChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  hsChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.borderGray,
+    backgroundColor: colors.lightGray,
+  },
+  hsChipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  hsChipText: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: colors.text,
+  },
+  hsChipTextSelected: {
+    color: colors.white,
+  },
+  hsCertButton: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.primary + "30",
+    borderStyle: "dashed",
+    overflow: "hidden",
+  },
+  hsCertPreview: {
+    position: "relative",
+    height: 140,
+  },
+  hsCertImage: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  hsCertOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+    gap: 6,
+  },
+  hsCertOverlayText: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: colors.primary,
+  },
+  hsCertPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 24,
+    gap: 4,
+  },
+  hsCertPlaceholderTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 14,
+    color: colors.primary,
+  },
+  hsCertPlaceholderSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: colors.gray,
   },
 });
