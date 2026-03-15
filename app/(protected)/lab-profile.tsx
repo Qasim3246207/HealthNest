@@ -10,21 +10,24 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import {
-    Animated,
-    Image,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Animated,
+  Image,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const LabProfile = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const [ratingStats, setRatingStats] = useState({ avgRating: 0, totalReviews: 0 });
+  const [ratingStats, setRatingStats] = useState({
+    avgRating: 0,
+    totalReviews: 0,
+  });
   const [loading, setLoading] = useState(true);
 
   // Animation refs
@@ -33,24 +36,41 @@ const LabProfile = () => {
 
   // Parse the lab data from params
   const lab = {
-    id: params.id as string || "",
-    name: params.name as string || "Lab",
-    description: params.description as string || "Comprehensive lab testing services",
-    image: params.image as string || "",
-    distance: params.distance as string || "N/A",
-    openTime: params.openTime as string || "8:00 AM - 8:00 PM",
+    id: (params.id as string) || "",
+    name: (params.name as string) || "Lab",
+    description:
+      (params.description as string) || "Comprehensive lab testing services",
+    image: (params.image as string) || "",
+    distance: (params.distance as string) || "N/A",
+    openTime: (params.openTime as string) || "8:00 AM - 8:00 PM",
     testsAvailable: parseInt(params.testsAvailable as string) || 100,
     accredited: params.accredited === "true",
     homeCollection: params.homeCollection === "true",
-    city: params.city as string || "",
-    servicesOffered: params.servicesOffered as string || "",
+    city: (params.city as string) || "",
+    servicesOffered: (params.servicesOffered as string) || "",
   };
 
   // Dynamic lab features
   const labFeatures: FeatureItem[] = [
     { icon: "flask", iconColor: colors.primary, label: "Full Lab Tests" },
-    ...(lab.homeCollection ? [{ icon: "home" as keyof typeof Ionicons.glyphMap, iconColor: "#FF9800", label: "Home Collection" }] : []),
-    ...(lab.accredited ? [{ icon: "shield-checkmark" as keyof typeof Ionicons.glyphMap, iconColor: colors.success, label: "Accredited Lab" }] : []),
+    ...(lab.homeCollection
+      ? [
+          {
+            icon: "home" as keyof typeof Ionicons.glyphMap,
+            iconColor: "#FF9800",
+            label: "Home Collection",
+          },
+        ]
+      : []),
+    ...(lab.accredited
+      ? [
+          {
+            icon: "shield-checkmark" as keyof typeof Ionicons.glyphMap,
+            iconColor: colors.success,
+            label: "Accredited Lab",
+          },
+        ]
+      : []),
     { icon: "document-text", iconColor: "#9C27B0", label: "Digital Reports" },
   ];
 
@@ -59,7 +79,9 @@ const LabProfile = () => {
     if (!lab.id) return;
     try {
       setLoading(true);
-      const stats = await FeedbackComplaintService.getProviderRatingStats(lab.id);
+      const stats = await FeedbackComplaintService.getProviderRatingStats(
+        lab.id,
+      );
       setRatingStats({
         avgRating: stats.averageRating,
         totalReviews: stats.totalReviews,
@@ -87,7 +109,7 @@ const LabProfile = () => {
           useNativeDriver: true,
         }),
       ]).start();
-    }, [loadRatingStats])
+    }, [loadRatingStats]),
   );
 
   const handleBookTest = () => {
@@ -103,20 +125,59 @@ const LabProfile = () => {
 
   // Build stats for StatsRow component
   const statsData: StatItem[] = [
-    { type: "number", value: `${lab.testsAvailable}+`, label: "Tests Available" },
-    { type: "number", value: ratingStats.totalReviews > 0 ? `${ratingStats.avgRating.toFixed(1)} ⭐` : "New", label: ratingStats.totalReviews > 0 ? `${ratingStats.totalReviews} Reviews` : "No Reviews Yet" },
+    {
+      type: "number",
+      value: `${lab.testsAvailable}+`,
+      label: "Tests Available",
+    },
+    {
+      type: "number",
+      value:
+        ratingStats.totalReviews > 0
+          ? `${ratingStats.avgRating.toFixed(1)} ⭐`
+          : "New",
+      label:
+        ratingStats.totalReviews > 0
+          ? `${ratingStats.totalReviews} Reviews`
+          : "No Reviews Yet",
+    },
   ];
 
   if (lab.homeCollection) {
-    statsData.push({ type: "icon", icon: "home", iconColor: colors.primary, label: "Home Sampling" });
+    statsData.push({
+      type: "icon",
+      icon: "home",
+      iconColor: colors.primary,
+      label: "Home Sampling",
+    });
   }
 
   // Build features for FeaturesGrid component
   const featuresData: FeatureItem[] = [
-    { icon: "flask", iconColor: colors.primary, label: "Full Lab Tests", visible: true },
-    { icon: "home", iconColor: "#FF9800", label: "Home Collection", visible: lab.homeCollection },
-    { icon: "shield-checkmark", iconColor: colors.success, label: "Accredited Lab", visible: lab.accredited },
-    { icon: "document-text", iconColor: "#9C27B0", label: "Digital Reports", visible: true },
+    {
+      icon: "flask",
+      iconColor: colors.primary,
+      label: "Full Lab Tests",
+      visible: true,
+    },
+    {
+      icon: "home",
+      iconColor: "#FF9800",
+      label: "Home Collection",
+      visible: lab.homeCollection,
+    },
+    {
+      icon: "shield-checkmark",
+      iconColor: colors.success,
+      label: "Accredited Lab",
+      visible: lab.accredited,
+    },
+    {
+      icon: "document-text",
+      iconColor: "#9C27B0",
+      label: "Digital Reports",
+      visible: true,
+    },
   ];
 
   return (
@@ -154,7 +215,7 @@ const LabProfile = () => {
             }}
           >
             {/* Lab Header Card */}
-            <View style={styles.labCard}>
+            <View style={[styles.labCard, { marginTop: 45 }]}>
               <View style={styles.labImageContainer}>
                 {lab.image ? (
                   <Image
@@ -169,7 +230,11 @@ const LabProfile = () => {
                 )}
                 {lab.accredited && (
                   <View style={styles.accreditedBadge}>
-                    <Ionicons name="shield-checkmark" size={16} color={colors.white} />
+                    <Ionicons
+                      name="shield-checkmark"
+                      size={16}
+                      color={colors.white}
+                    />
                     <Text style={styles.accreditedText}>Accredited</Text>
                   </View>
                 )}
@@ -183,12 +248,16 @@ const LabProfile = () => {
                 <View style={styles.quickInfoItem}>
                   <Ionicons name="star" size={18} color="#FFD700" />
                   <Text style={styles.quickInfoText}>
-                    {loading ? "..." : (ratingStats?.avgRating?.toFixed(1) || "New")}
+                    {loading
+                      ? "..."
+                      : ratingStats?.avgRating?.toFixed(1) || "New"}
                   </Text>
                 </View>
                 <View style={styles.quickInfoItem}>
                   <Ionicons name="location" size={18} color={colors.primary} />
-                  <Text style={styles.quickInfoText}>{lab.city || lab.distance}</Text>
+                  <Text style={styles.quickInfoText}>
+                    {lab.city || lab.distance}
+                  </Text>
                 </View>
                 <View style={styles.quickInfoItem}>
                   <Ionicons name="time" size={18} color="#FF9800" />
@@ -199,9 +268,28 @@ const LabProfile = () => {
               {/* Stats Row - Dynamic */}
               <StatsRow
                 stats={[
-                  { type: "number", value: `${lab.testsAvailable}+`, label: "Tests Available" },
-                  { type: "number", value: loading ? "..." : `${ratingStats?.totalReviews || 0}`, label: "Reviews" },
-                  ...(lab.homeCollection ? [{ type: "icon" as const, icon: "home" as keyof typeof Ionicons.glyphMap, iconColor: colors.primary, label: "Home Sampling" }] : []),
+                  {
+                    type: "number",
+                    value: `${lab.testsAvailable}+`,
+                    label: "Tests Available",
+                  },
+                  {
+                    type: "number",
+                    value: loading
+                      ? "..."
+                      : `${ratingStats?.totalReviews || 0}`,
+                    label: "Reviews",
+                  },
+                  ...(lab.homeCollection
+                    ? [
+                        {
+                          type: "icon" as const,
+                          icon: "home" as keyof typeof Ionicons.glyphMap,
+                          iconColor: colors.primary,
+                          label: "Home Sampling",
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </View>
@@ -211,12 +299,18 @@ const LabProfile = () => {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Services Offered</Text>
                 <View style={styles.servicesContainer}>
-                  {lab.servicesOffered.split(",").map((service: string, index: number) => (
-                    <View key={index} style={styles.serviceChip}>
-                      <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                      <Text style={styles.serviceText}>{service.trim()}</Text>
-                    </View>
-                  ))}
+                  {lab.servicesOffered
+                    .split(",")
+                    .map((service: string, index: number) => (
+                      <View key={index} style={styles.serviceChip}>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={16}
+                          color={colors.primary}
+                        />
+                        <Text style={styles.serviceText}>{service.trim()}</Text>
+                      </View>
+                    ))}
                 </View>
               </View>
             )}

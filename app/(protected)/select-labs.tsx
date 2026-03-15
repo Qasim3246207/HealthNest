@@ -2,7 +2,6 @@ import AppButton from "@/component/AppButton";
 import FilterChip from "@/component/FilterChip";
 import LabCard, { LabCardData } from "@/component/LabCard";
 import LoadingScreen from "@/component/LoadingScreen";
-import StatCard from "@/component/StatCard";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { LabInfo, useAuthContext, User } from "@/hooks/useFirebaseAuth";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
@@ -10,22 +9,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 import {
-    Animated,
-    RefreshControl,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Animated,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -274,7 +273,7 @@ const SelectLabs = () => {
       {/* Main Content */}
       <View style={styles.content}>
         {/* Stats Row */}
-        <View style={styles.statsRow}>
+        {/* <View style={styles.statsRow}>
           <StatCard
             icon="flask"
             value={stats.total}
@@ -293,25 +292,26 @@ const SelectLabs = () => {
             label="Home Visit"
             color="#FF9800"
           />
-        </View>
+        </View> */}
 
         {/* Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersContainer}
-        >
-          {filters.map((filter) => (
-            <FilterChip
-              key={filter.key}
-              label={filter.label}
-              icon={filter.icon}
-              isActive={selectedFilter === filter.key}
-              onPress={() => setSelectedFilter(filter.key)}
-            />
-          ))}
-        </ScrollView>
-
+        <View style={{ marginTop: 12, backgroundColor: "white" }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtersContainer}
+          >
+            {filters.map((filter) => (
+              <FilterChip
+                key={filter.key}
+                label={filter.label}
+                icon={filter.icon}
+                isActive={selectedFilter === filter.key}
+                onPress={() => setSelectedFilter(filter.key)}
+              />
+            ))}
+          </ScrollView>
+        </View>
         {/* Results Header */}
         <View style={styles.resultsHeader}>
           <Text style={styles.resultsCount}>
@@ -410,7 +410,7 @@ export default SelectLabs;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F7FA",
+    backgroundColor: "#F9F9F9",
   },
   header: {
     paddingHorizontal: 20,

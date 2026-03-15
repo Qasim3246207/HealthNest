@@ -4,9 +4,9 @@ import SectionHeader from "@/component/SectionHeader";
 import WelcomeHeader from "@/component/WelcomeHeader";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import {
-    DeliveryInfo,
-    HomeSamplingInfo,
-    useAuthContext,
+  DeliveryInfo,
+  HomeSamplingInfo,
+  useAuthContext,
 } from "@/hooks/useFirebaseAuth";
 import AppointmentService, { Appointment } from "@/services/AppointmentService";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,13 +14,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-    RefreshControl,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import * as Animatable from "react-native-animatable";
 
@@ -220,6 +220,7 @@ const DeliveryDashboard = () => {
             onPress={() => router.push("/(delivery)/(tabs)/requests")}
             animation="fadeInUp"
             delay={350}
+            style={{ marginTop: 45 }}
           />
 
           <PremiumActionCard
