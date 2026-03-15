@@ -1,6 +1,11 @@
 import { auth, db, storage } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
-import { generateResponse } from "@/services/GeminiService";
+import {
+    analyzeLabReportHF,
+    generateHFResponse,
+    recommendDoctorHF,
+    translateToUrduHF,
+} from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -9,24 +14,24 @@ import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    ActivityIndicator,
+    Alert,
+    Image,
+    Modal,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import * as Animatable from "react-native-animatable";
 import {
-  Bubble,
-  Day,
-  GiftedChat,
-  IMessage,
-  InputToolbar,
-  Send,
-  Time,
+    Bubble,
+    Day,
+    GiftedChat,
+    IMessage,
+    InputToolbar,
+    Send,
+    Time,
 } from "react-native-gifted-chat";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -284,9 +289,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
               ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
               : `You are Tora, HealthNest's AI Assistant. User said: "${transcribedText}"`;
 
-          const responseText = await generateResponse(
+          const responseText = await generateHFResponse(
             transcribedText,
             systemContext,
+            language,
           );
 
           const aiResponse: IMessage = {
@@ -334,64 +340,19 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
   // ============ LAB REPORT FUNCTIONS ============
 
-  // Analyze lab report with Gemini
+  // Analyze lab report with Hugging Face
   const analyzeLabReport = async (reportText: string) => {
-    const prompt =
-      language === "urdu"
-        ? `آپ ہیلتھ نیسٹ کے AI اسسٹنٹ ہیں۔ اس لیب رپورٹ کا تجزیہ کریں:
-
-1. سادہ زبان میں خلاصہ (ایک عام آدمی کو سمجھ آئے)
-2. نارمل/غیر نارمل ویلیوز بتائیں
-3. اس کا کیا مطلب ہے؟
-4. کیا کرنا چاہیے؟
-
-اہم: اگر کوئی ویلیو بہت زیادہ خطرناک ہو تو شروع میں لکھیں "⚠️ فوری طور پر ڈاکٹر سے رجوع کریں!"
-
-رپورٹ: ${reportText}`
-        : `You are HealthNest AI Assistant. Analyze this lab report:
-
-1. SIMPLE SUMMARY (explain like I'm 10 years old)
-2. NORMAL/ABNORMAL values (highlight in simple words)
-3. WHAT IT MEANS (in everyday language)
-4. RECOMMENDATIONS (what to do next)
-
-IMPORTANT: If ANY value is dangerously abnormal, start with "⚠️ URGENT: See a doctor immediately!"
-
-Report: ${reportText}`;
-
-    return await generateResponse(
-      prompt,
-      "You are a helpful medical assistant.",
-    );
+    return await analyzeLabReportHF(reportText, language);
   };
 
   // Recommend doctor based on condition
   const recommendDoctor = async (condition: string) => {
-    const prompt =
-      language === "urdu"
-        ? `اس حالت کی بنیاد پر ڈاکٹر تجویز کریں: "${condition}"
-
-بتائیں:
-1. کس قسم کا ڈاکٹر چاہیے؟
-2. کتنی جلدی ملنا چاہیے؟
-3. ڈاکٹر سے کیا سوال پوچھنے چاہئیں؟`
-        : `Based on this condition: "${condition}"
-
-Recommend:
-1. Type of doctor needed
-2. Urgency (Emergency/Soon/Not urgent)
-3. Questions to ask the doctor`;
-
-    return await generateResponse(
-      prompt,
-      "You are a medical referral specialist.",
-    );
+    return await recommendDoctorHF(condition, "", language);
   };
 
   // Translate to Urdu
   const translateToUrdu = async (text: string) => {
-    const prompt = `Translate this to simple Urdu (use Urdu script): "${text}"`;
-    return await generateResponse(prompt, "You are a translator.");
+    return await translateToUrduHF(text);
   };
 
   // Save report to Firestore
@@ -662,9 +623,9 @@ Recommend:
 
 User: ${userName}`;
 
-      // Call Gemini API
-      generateResponse(userMessage, systemContext)
-        .then(async (responseText) => {
+      // Call Hugging Face API
+      generateHFResponse(userMessage, systemContext, language)
+        .then(async (responseText: string) => {
           let finalResponse = responseText;
 
           // Add Urdu translation if requested
@@ -698,7 +659,7 @@ User: ${userName}`;
 
           setIsTyping(false);
         })
-        .catch((err) => {
+        .catch((err: unknown) => {
           console.error("AI Error:", err);
           setIsTyping(false);
         });
