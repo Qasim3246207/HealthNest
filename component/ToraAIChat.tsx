@@ -1,20 +1,25 @@
 import { auth, db, storage } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
 import {
+  analyzeImageHF,
   analyzeLabReportHF,
   generateHFResponse,
   recommendDoctorHF,
+  transcribeAudioHF,
   translateToUrduHF,
   validateApiKey,
-  transcribeAudioHF,
-  analyzeImageHF,
 } from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import {
+  getDownloadURL,
+  ref,
+  uploadString
+} from "firebase/storage";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -44,11 +49,11 @@ import * as Speech from "expo-speech";
 
 interface ToraAIChatProps {
   chatContext?:
-  | "nurse"
-  | "medicine-delivery"
-  | "general"
-  | "person"
-  | "lab-report";
+    | "nurse"
+    | "medicine-delivery"
+    | "general"
+    | "person"
+    | "lab-report";
   userName?: string;
   personName?: string;
   personAvatar?: string;
@@ -94,12 +99,20 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   useEffect(() => {
     return () => {
       if (recording) {
-        recording.stopAndUnloadAsync();
+        recording.getStatusAsync().then((status) => {
+          if (!status.isDoneRecording) {
+            recording
+              .stopAndUnloadAsync()
+              .catch((e) => console.log("Cleanup error", e));
+          }
+        });
       }
     };
   }, [recording]);
 
-  // Validate API Key on mount (only for AI mode)
+        const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
+
+      // Validate API Key on mount (only for AI mode)
   useEffect(() => {
     if (mode !== "ai") return;
 
@@ -172,15 +185,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
     const chatUser = isAI
       ? {
-        _id: 2,
-        name: language === "urdu" ? "ٹورا" : "Tora",
-        avatar: require("@/assets/png/logo.png"),
-      }
+          _id: 2,
+          name: language === "urdu" ? "ٹورا" : "Tora",
+          avatar: require("@/assets/png/logo.png"),
+        }
       : {
-        _id: 2,
-        name: personName || "Support",
-        avatar: personAvatar,
-      };
+          _id: 2,
+          name: personName || "Support",
+          avatar: personAvatar,
+        };
 
     setAiMessages([
       {
@@ -266,16 +279,23 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   // Stop Recording and Process
   const stopRecording = async () => {
     try {
+      if (!isRecording || !recording) {
+        return;
+      }
       setIsRecording(false);
+      console.log("Stopping recording...");
 
-      if (!recording) {
+      const currentRecording = recording;
+      setRecording(null); // Clear state immediately to prevent double calls
+
+      const status = await currentRecording.getStatusAsync();
+      if (status.isDoneRecording) {
+        // Already stopped/unloaded
         return;
       }
 
-      console.log("Stopping recording...");
-      await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
-      setRecording(null);
+      await currentRecording.stopAndUnloadAsync();
+      const uri = currentRecording.getURI();
 
       if (!uri) {
         Alert.alert("Error", "No recording found");
@@ -298,70 +318,68 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       const transcribedText = await transcribeAudioHF(uri);
 
       if (!transcribedText) {
-        const failMsg: IMessage = {
-          _id: Math.random().toString(),
-          text: language === "urdu"
-            ? "معذرت، میں آپ کی آواز نہیں سمجھ سکا۔"
-            : "Sorry, I couldn't understand the audio.",
-          createdAt: new Date(),
-          user: { _id: 2, name: language === "urdu" ? "ٹورا" : "Tora" },
-        };
-        setAiMessages((prev) => GiftedChat.append(prev, [failMsg]));
-        setIsTyping(false);
+        setAiMessages((prev) =>
+          prev.filter((m) => m._id !== processingMsg._id),
+        );
+        Alert.alert("Error", "Could not transcribe audio");
         return;
       }
 
-      // Add user message with transcribed text
-      const userMessage: IMessage = {
-        _id: Math.random().toString(),
-        text: transcribedText,
-        createdAt: new Date(),
-        user: { _id: 1, name: userName },
-      };
-      setAiMessages((prev) => GiftedChat.append(prev, [userMessage]));
+      // Check for Urdu response requirement from transcribed text or context
+      const isUrduRequired =
+        language === "urdu" ||
+        transcribedText.includes("urdu") ||
+        userName.toLowerCase().includes("urdu");
 
-      // Get AI response
+      // Replace processing message with transcribed text
+      setAiMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === processingMsg._id
+            ? {
+                ...msg,
+                text: transcribedText,
+                user: { _id: 1, name: userName },
+              }
+            : msg,
+        ),
+      );
+
+      // Generate AI Response
       setIsTyping(true);
-      try {
-        const systemContext =
-          language === "urdu"
-            ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
-            : `You are Tora, HealthNest's AI Assistant. User said: "${transcribedText}"`;
 
-        const responseText = await generateHFResponse(
-          transcribedText,
-          systemContext,
-          language,
-        );
+      const systemContext =
+        language === "urdu"
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
+          : `You are Tora, HealthNest's AI Assistant. User said:
+"${transcribedText}"`;
 
-        const aiResponse: IMessage = {
-          _id: Math.random().toString(),
-          text: responseText,
-          createdAt: new Date(),
-          user: {
-            _id: 2,
-            name: language === "urdu" ? "ٹورا" : "Tora",
-            avatar: require("@/assets/png/logo.png"),
-          },
-        };
+      const responseText = await generateHFResponse(
+        transcribedText,
+        systemContext,
+        language,
+      );
 
-        setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
-
-        // Optional: Speak the response (text-to-speech)
-        if (language === "urdu") {
-          Speech.speak(responseText, { language: "ur-PK", rate: 0.9 });
-        } else {
-          Speech.speak(responseText, { language: "en-US", rate: 0.9 });
-        }
-      } catch (error) {
-        console.error("AI response error:", error);
-      } finally {
-        setIsTyping(false);
-        // Remove processing message
-        setAiMessages((prev) =>
-          prev.filter((m) => m._id !== processingMsg._id)
-        );
+      let finalResponseText = responseText;
+      if (isUrduRequired && language !== "urdu") {
+        finalResponseText =
+          (await translateToUrduHF(responseText)) || responseText;
       }
+
+      const aiResponse: IMessage = {
+        _id: Math.random().toString(),
+        text: finalResponseText,
+        createdAt: new Date(),
+        user: {
+          _id: 2,
+          name: language === "urdu" ? "ٹورا" : "Tora",
+          avatar: require("@/assets/png/logo.png"),
+        },
+      };
+
+      setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
+
+      // Optional: Speak the response (text-to-speech) removed to prevent auto-start
+
     } catch (error) {
       console.error("Failed to stop recording", error);
       Alert.alert("Error", "Failed to process recording");
@@ -370,17 +388,30 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
     }
   };
 
-  // Text-to-Speech Function
-  const speakResponse = (text: string) => {
-    Speech.speak(text, {
-      language: language === "urdu" ? "ur-PK" : "en-US",
-      pitch: 1,
-      rate: 0.9,
-      onError: (error) => console.error("Speech error:", error),
-    });
-  };
+    // Text-to-Speech Function
+    const toggleSpeech = async (messageId: string, text: string) => {
+      const isSpeaking = await Speech.isSpeakingAsync();
 
-  // ============ LAB REPORT FUNCTIONS ============
+      if (isSpeaking && isPlayingId === messageId) {
+        Speech.stop();
+        setIsPlayingId(null);
+      } else {
+        if (isSpeaking) {
+          Speech.stop();
+        }
+        setIsPlayingId(messageId);
+        Speech.speak(text, {
+          language: language === "urdu" ? "ur-PK" : "en-US",
+          pitch: 1,
+          rate: 0.9,
+          onDone: () => setIsPlayingId(null),
+          onError: (error) => {
+            console.error("Speech error:", error);
+            setIsPlayingId(null);
+          },
+        });
+      }
+    };  // ============ LAB REPORT FUNCTIONS ============
 
   // Analyze lab report with Hugging Face
   const analyzeLabReport = async (reportText: string) => {
@@ -424,6 +455,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       let fileUri = "";
       let fileName = "";
       let fileType = "";
+      let fileBase64 = "";
 
       if (type === "camera") {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -445,6 +477,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           fileUri = result.assets[0].uri;
           fileName = `report_${Date.now()}.jpg`;
           fileType = "image";
+          fileBase64 = result.assets[0].base64 || "";
         }
       } else if (type === "gallery") {
         const result = await ImagePicker.launchImageLibraryAsync({
@@ -457,6 +490,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           fileUri = result.assets[0].uri;
           fileName = `report_${Date.now()}.jpg`;
           fileType = "image";
+          fileBase64 = result.assets[0].base64 || "";
         }
       } else {
         const result = await DocumentPicker.getDocumentAsync({
@@ -498,13 +532,29 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       }
 
       const storageRef = ref(storage, `lab-reports/${user.uid}/${fileName}`);
-      const response = await fetch(fileUri);
-      const blob = await response.blob();
-      await uploadBytes(storageRef, blob);
-      const downloadUrl = await getDownloadURL(storageRef);
 
-      // Update message with upload complete
+      // Read file directly to Base64 using Expo FileSystem
+      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+        encoding: "base64",
+      });
+
+      await uploadString(storageRef, base64Data, "base64", {
+        contentType: fileType.startsWith("image")
+          ? "image/jpeg"
+          : "application/pdf",
+      });
+      const downloadUrl = await getDownloadURL(storageRef); // Update message with upload complete
       setAiMessages((prev) => prev.filter((m) => m._id !== processingMsg._id));
+
+      // Add user image message so they can see what they uploaded
+      const userImageMsg: IMessage = {
+        _id: Math.random().toString(),
+        text: "", // No text, just the attachment
+        image: fileType === "image" ? downloadUrl : undefined,
+        createdAt: new Date(),
+        user: { _id: 1, name: userName },
+      };
+      setAiMessages((prev) => GiftedChat.append(prev, [userImageMsg]));
 
       // Show analyzing message
       const analyzingMsg: IMessage = {
@@ -522,7 +572,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       const analysis = await analyzeImageHF(
         fileUri,
         "Extract medical data from this lab report and analyze it. Provide a summary of findings.",
-        language
+        language,
       );
 
       // Remove analyzing message
@@ -676,9 +726,8 @@ User: ${userName}`;
             GiftedChat.append(previousMessages, [responseMessage]),
           );
 
-          // Speak the response
-          speakResponse(finalResponse);
-
+          // Speak the response (removed auto play)
+          
           setIsTyping(false);
         })
         .catch((err: unknown) => {
@@ -868,13 +917,13 @@ User: ${userName}`;
           mode === "real"
             ? undefined
             : () => (
-              <TouchableOpacity
-                onPress={() => setShowUploadOptions(true)}
-                style={styles.attachButton}
-              >
-                <Ionicons name="attach" size={24} color={colors.primary} />
-              </TouchableOpacity>
-            )
+                <TouchableOpacity
+                  onPress={() => setShowUploadOptions(true)}
+                  style={styles.attachButton}
+                >
+                  <Ionicons name="attach" size={24} color={colors.primary} />
+                </TouchableOpacity>
+              )
         }
       />
     );
@@ -904,6 +953,26 @@ User: ${userName}`;
         }}
       />
     );
+  };
+
+  const renderCustomView = (props: any) => {
+    // Only add speaker for AI messages (user _id: 2)
+    if (props.currentMessage?.user?._id === 2 && props.currentMessage?.text) {
+      const isCurrentlyPlaying = isPlayingId === props.currentMessage._id;
+      return (
+        <TouchableOpacity
+          style={{ paddingHorizontal: 10, paddingBottom: 5, alignSelf: "flex-start" }}
+          onPress={() => toggleSpeech(props.currentMessage._id as string, props.currentMessage.text)}
+        >
+          <Ionicons 
+            name={isCurrentlyPlaying ? "volume-mute" : "volume-high"} 
+            size={20} 
+            color={colors.primary} 
+          />
+        </TouchableOpacity>
+      );
+    }
+    return null;
   };
 
   const renderEmpty = () => (
@@ -940,9 +1009,9 @@ User: ${userName}`;
           mode === "real" && realUser
             ? realUser
             : {
-              _id: 1,
-              name: userName,
-            }
+                _id: 1,
+                name: userName,
+              }
         }
         renderBubble={renderBubble}
         renderSend={renderSend}
@@ -950,6 +1019,7 @@ User: ${userName}`;
         renderAvatar={renderAvatar}
         renderDay={renderDay}
         renderTime={renderTime}
+        renderCustomView={renderCustomView}
         renderChatEmpty={renderEmpty}
         isTyping={mode === "real" ? false : isTyping}
         messagesContainerStyle={styles.messagesContainer}

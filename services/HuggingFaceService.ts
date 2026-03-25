@@ -13,8 +13,7 @@ const rawApiKey = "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";
 const HF_API_KEY = rawApiKey.replace(/;$/, "").trim();
 
 // Use the standard inference base endpoint for v1 chat completions
-const HF_CHAT_API_URL =
-  "https://router.huggingface.co/v1/chat/completions"; // Legacy inference API for non-chat tasks (translation, etc.)
+const HF_CHAT_API_URL = "https://router.huggingface.co/v1/chat/completions"; // Legacy inference API for non-chat tasks (translation, etc.)
 const HF_INFERENCE_URL = "https://router.huggingface.co/hf-inference/models/";
 
 // Models for different tasks
@@ -567,8 +566,24 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
     console.log("[HF] Transcribing audio...");
 
     // Fetch the audio file
-    const response = await fetch(audioUri);
-    const blob = await response.blob();
+    let blob: Blob;
+    try {
+      const response = await fetch(audioUri);
+      blob = await response.blob();
+    } catch (e) {
+      blob = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.onload = function () {
+          resolve(xhr.response);
+        };
+        xhr.onerror = function () {
+          reject(new TypeError("Network request failed"));
+        };
+        xhr.responseType = "blob";
+        xhr.open("GET", audioUri, true);
+        xhr.send(null);
+      });
+    }
 
     const inferenceResponse = await fetch(
       `${HF_INFERENCE_URL}${MODELS.whisper}`,
@@ -611,8 +626,24 @@ export const analyzeImageHF = async (
     console.log("[HF] Analyzing image...");
 
     // Convert image to base64
-    const response = await fetch(imageUri);
-    const blob = await response.blob();
+    let blob: Blob;
+    try {
+      const response = await fetch(imageUri);
+      blob = await response.blob();
+    } catch (e) {
+      blob = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.onload = function () {
+          resolve(xhr.response);
+        };
+        xhr.onerror = function () {
+          reject(new TypeError("Network request failed"));
+        };
+        xhr.responseType = "blob";
+        xhr.open("GET", imageUri, true);
+        xhr.send(null);
+      });
+    }
 
     const base64 = await new Promise<string>((resolve) => {
       const reader = new FileReader();
