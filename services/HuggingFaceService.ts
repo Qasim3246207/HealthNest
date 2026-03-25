@@ -1,21 +1,56 @@
-const HF_API_KEY = process.env.EXPO_PUBLIC_HUGGINGFACE_API_KEY;
+/**
+ * HuggingFace Inference API Service
+ *
+ * IMPORTANT: Your HuggingFace API token MUST have "write" or "inference" permission.
+ * Tokens with "read" permission will NOT work for inference.
+ *
+ * To fix: Go to https://huggingface.co/settings/tokens
+ * → Create new token → Select "Write" role (or fine-grained with "Make calls to Inference Providers")
+ */
 
-//const HF_API_KEY = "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";
-const HF_API_URL = "https://api-inference.huggingface.co/models/";
+const rawApiKey = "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";
+
+const HF_API_KEY = rawApiKey.replace(/;$/, "").trim();
+
+// Use the standard inference base endpoint for v1 chat completions
+const HF_CHAT_API_URL =
+  "https://router.huggingface.co/v1/chat/completions"; // Legacy inference API for non-chat tasks (translation, etc.)
+const HF_INFERENCE_URL = "https://router.huggingface.co/hf-inference/models/";
 
 // Models for different tasks
 const MODELS = {
-  // For general chat and health advice
-  chat: "microsoft/DialoGPT-medium",
+  // For general chat and health advice - free tier model
+  chat: "Qwen/Qwen2.5-72B-Instruct",
   // For lab report analysis
-  labAnalysis: "google/flan-t5-large",
+  labAnalysis: "Qwen/Qwen2.5-72B-Instruct",
   // For Urdu understanding
-  urdu: "Maliha/Urdu-Text-Summarization",
+  urdu: "Qwen/Qwen2.5-72B-Instruct",
   // For doctor recommendations
-  medical: "google/flan-t5-base", // More reliable than ClinicalBERT
+  medical: "Qwen/Qwen2.5-72B-Instruct",
   // For translation
-  translation: "Helsinki-NLP/opus-mt-en-ur", // English to Urdu
+  translation: "Helsinki-NLP/opus-mt-en-ur",
+  // For voice transcription
+  whisper: "openai/whisper-large-v3-turbo",
+  // For image/vision analysis
+  vision: "meta-llama/Llama-3.2-11B-Vision-Instruct",
 };
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string | any[];
+}
+
+interface ChatCompletionResponse {
+  id: string;
+  choices: {
+    message: {
+      role: string;
+      content: string;
+    };
+    finish_reason: string;
+  }[];
+  error?: string;
+}
 
 interface HuggingFaceResponse {
   generated_text?: string;
@@ -25,243 +60,388 @@ interface HuggingFaceResponse {
 }
 
 /**
- * Generate response using Hugging Face models
+ * Validate API Key - checks if the token has proper permissions for inference
+ */
+export const validateApiKey = async (): Promise<{
+  valid: boolean;
+  error?: string;
+  details?: string;
+}> => {
+  if (!HF_API_KEY) {
+    return {
+      valid: false,
+      error: "NO_KEY",
+      details:
+        "No API key found. Set EXPO_PUBLIC_HUGGINGFACE_API_KEY in your .env file.",
+    };
+  }
+
+  try {
+    // Step 1: Check if token is valid at all
+    const whoamiResponse = await fetch("https://huggingface.co/api/whoami-v2", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${HF_API_KEY}`,
+      },
+    });
+
+    if (!whoamiResponse.ok) {
+      return {
+        valid: false,
+        error: "INVALID_KEY",
+        details: `API key is invalid (Status: ${whoamiResponse.status}). Please check your token.`,
+      };
+    }
+
+    const whoamiData = await whoamiResponse.json();
+    const tokenRole = whoamiData?.auth?.accessToken?.role;
+    const userName = whoamiData?.name || "Unknown";
+
+    console.log(`[HF] Token belongs to user: ${userName}, role: ${tokenRole}`);
+
+    // Step 2: Check if token has write/inference permission
+    if (tokenRole === "read") {
+      return {
+        valid: false,
+        error: "READ_ONLY",
+        details: `Your API token "${whoamiData?.auth?.accessToken?.displayName || "token"}" has "read" permission only. Inference API requires "write" permission. Go to https://huggingface.co/settings/tokens and create a new token with "Write" role.`,
+      };
+    }
+
+    // Step 3: Test actual inference call
+    try {
+      const testResponse = await fetch(HF_CHAT_API_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${HF_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: MODELS.chat,
+          messages: [{ role: "user", content: "Hi" }],
+          max_tokens: 5,
+        }),
+      });
+
+      if (testResponse.ok) {
+        return { valid: true, details: `Connected as ${userName}` };
+      }
+
+      const errorText = await testResponse.text();
+      let errorJson: any = {};
+      try {
+        errorJson = JSON.parse(errorText);
+      } catch {}
+
+      if (testResponse.status === 401 || testResponse.status === 403) {
+        return {
+          valid: false,
+          error: "UNAUTHORIZED",
+          details:
+            `Token doesn't have inference permission. ${errorJson?.error || errorText || ""}`.trim(),
+        };
+      }
+
+      if (testResponse.status === 404) {
+        return {
+          valid: false,
+          error: "PERMISSION_DENIED",
+          details: `Token cannot access inference API (404). Ensure your token has "Write" or "Inference" permission at https://huggingface.co/settings/tokens`,
+        };
+      }
+
+      if (testResponse.status === 503) {
+        // Model loading - this is actually fine, means the API key works
+        return {
+          valid: true,
+          details: `Connected as ${userName}. Model is loading (normal on first request).`,
+        };
+      }
+
+      return {
+        valid: false,
+        error: "API_ERROR",
+        details: `Inference API returned ${testResponse.status}: ${errorJson?.error || errorText || "Unknown error"}`,
+      };
+    } catch (inferenceError: any) {
+      return {
+        valid: false,
+        error: "NETWORK_ERROR",
+        details: `Could not reach inference API: ${inferenceError.message}`,
+      };
+    }
+  } catch (error: any) {
+    return {
+      valid: false,
+      error: "NETWORK_ERROR",
+      details: `Network error: ${error.message}. Check your internet connection.`,
+    };
+  }
+};
+
+/**
+ * Generate response using HuggingFace Chat Completions API (OpenAI-compatible)
+ * This is fully dynamic - NO static/hardcoded responses
  */
 export const generateHFResponse = async (
   prompt: string,
   context?: string,
   language: "english" | "urdu" = "english",
 ): Promise<string> => {
-  if (!HF_API_KEY || HF_API_KEY === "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") {
+  if (!HF_API_KEY) {
     return language === "urdu"
-      ? "ترتیب کی خرابی: براہ کرم API کلید ترتیب دیں۔"
-      : "Configuration Error: Please set up your Hugging Face API key.";
+      ? "⚠️ API کلید نہیں ملی۔ براہ کرم .env فائل میں EXPO_PUBLIC_HUGGINGFACE_API_KEY سیٹ کریں۔"
+      : "⚠️ No API key found. Please set EXPO_PUBLIC_HUGGINGFACE_API_KEY in your .env file.";
   }
 
   try {
-    // Select model based on language
-    let modelId = MODELS.chat;
-
-    // For Urdu language, use Urdu-specific model
-    if (language === "urdu") {
-      modelId = MODELS.urdu;
-    }
-
-    // Create a structured prompt for better responses
     const systemPrompt =
       language === "urdu"
-        ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ آپ صرف صحت، طبی، اور لیب رپورٹ کے سوالات کا جواب دیتے ہیں۔ سادہ اردو میں جواب دیں۔`
-        : `You are Tora, HealthNest's AI Assistant. You ONLY answer health, medical, lab report, and wellness questions. Keep responses helpful and concise.`;
+        ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ آپ صرف صحت، طبی، اور لیب رپورٹ کے سوالات کا جواب دیتے ہیں۔ سادہ اردو میں جواب دیں۔${context ? `\n\nسیاق و سباق: ${context}` : ""}`
+        : `You are Tora, HealthNest's AI Assistant. You ONLY answer health, medical, lab report, and wellness questions. Keep responses helpful and concise.${context ? `\n\nContext: ${context}` : ""}`;
 
-    const fullPrompt = context
-      ? `${systemPrompt}\n\nContext: ${context}\n\nUser: ${prompt}\n\nAssistant:`
-      : `${systemPrompt}\n\nUser: ${prompt}\n\nAssistant:`;
+    const messages: ChatMessage[] = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: prompt },
+    ];
 
-    console.log("Sending request to Hugging Face...");
+    console.log("[HF] Sending chat completion request...");
 
-    const response = await fetch(`${HF_API_URL}${modelId}`, {
+    const response = await fetch(HF_CHAT_API_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        inputs: fullPrompt,
-        parameters: {
-          max_length: 200,
-          min_length: 20,
-          temperature: 0.7,
-          top_p: 0.9,
-          do_sample: true,
-        },
+        model: MODELS.chat,
+        messages: messages,
+        max_tokens: 300,
+        temperature: 0.7,
+        top_p: 0.9,
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("Hugging Face API Error:", response.status, errorText);
+      console.error("[HF] API Error:", response.status, errorText);
 
-      // Handle common errors
-      if (response.status === 401) {
+      let errorJson: any = {};
+      try {
+        errorJson = JSON.parse(errorText);
+      } catch {}
+
+      // Handle specific errors with detailed messages
+      if (response.status === 401 || response.status === 403) {
         return language === "urdu"
-          ? "API کلید غلط ہے۔ براہ کرم چیک کریں۔"
-          : "Invalid API key. Please check your Hugging Face token.";
-      } else if (response.status === 503) {
-        return language === "urdu"
-          ? "ماڈل لوڈ ہو رہا ہے۔ براہ کرم چند سیکنڈ میں دوبارہ کوشش کریں۔"
-          : "Model is loading. Please try again in a few seconds.";
-      } else {
-        return language === "urdu"
-          ? `خرابی: ${response.status} - براہ کرم دوبارہ کوشش کریں۔`
-          : `Error: ${response.status} - Please try again.`;
+          ? "⚠️ API کلید غلط ہے یا اس کی اجازت نہیں ہے۔ براہ کرم HuggingFace پر Write اجازت والا نیا ٹوکن بنائیں۔"
+          : '⚠️ API key is invalid or lacks permission. Your token needs "Write" role. Go to https://huggingface.co/settings/tokens to create a new token with Write permission.';
       }
+
+      if (response.status === 404) {
+        return language === "urdu"
+          ? '⚠️ API ٹوکن میں inference کی اجازت نہیں ہے۔ براہ کرم "Write" اجازت والا نیا ٹوکن بنائیں۔'
+          : '⚠️ Your API token cannot access the Inference API. This usually means your token has "Read" permission only. Please create a new token with "Write" role at https://huggingface.co/settings/tokens';
+      }
+
+      if (response.status === 503) {
+        return language === "urdu"
+          ? "⏳ ماڈل لوڈ ہو رہا ہے۔ براہ کرم 30 سیکنڈ میں دوبارہ کوشش کریں۔"
+          : "⏳ Model is loading up. Please try again in about 30 seconds.";
+      }
+
+      if (response.status === 429) {
+        return language === "urdu"
+          ? "⏳ بہت زیادہ درخواستیں۔ براہ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔"
+          : "⏳ Too many requests. Please wait a moment and try again.";
+      }
+
+      if (response.status === 422) {
+        return language === "urdu"
+          ? `❌ درخواست کی خرابی: ${errorJson?.error || errorText || "نامعلوم"}`
+          : `❌ Request error: ${errorJson?.error || errorText || "Unknown error"}`;
+      }
+
+      return language === "urdu"
+        ? `❌ خرابی (${response.status}): ${errorJson?.error || "براہ کرم دوبارہ کوشش کریں۔"}`
+        : `❌ Error (${response.status}): ${errorJson?.error || "Please try again."}`;
     }
 
-    const data = await response.json();
-    console.log("Hugging Face Response received");
+    const data: ChatCompletionResponse = await response.json();
+    console.log("[HF] Response received successfully");
 
-    // Handle different response formats
-    let generatedText = "";
+    // Extract the assistant's message from chat completion response
+    const assistantMessage = data.choices?.[0]?.message?.content;
 
-    if (Array.isArray(data) && data.length > 0) {
-      // For text generation models
-      generatedText = data[0]?.generated_text || data[0]?.summary_text || "";
-    } else if (typeof data === "object") {
-      generatedText = data.generated_text || data.summary_text || "";
-    }
-
-    // Clean up the response (remove the prompt part if included)
-    if (generatedText.includes("Assistant:")) {
-      generatedText =
-        generatedText.split("Assistant:")[1]?.trim() || generatedText;
-    }
-
-    if (!generatedText) {
+    if (!assistantMessage) {
+      console.warn("[HF] Empty response from API:", JSON.stringify(data));
       return language === "urdu"
         ? "مجھے جواب نہیں ملا۔ براہ کرم دوبارہ پوچھیں۔"
         : "I couldn't generate a response. Please try again.";
     }
 
-    return generatedText;
-  } catch (error) {
-    console.error("Hugging Face Error:", error);
+    return assistantMessage.trim();
+  } catch (error: any) {
+    console.error("[HF] Network/Fetch Error:", error);
     return language === "urdu"
-      ? "معذرت، میں فی الحال جواب نہیں دے سکتا۔ نیٹ ورک کنکشن چیک کریں۔"
-      : "Sorry, I'm having trouble connecting. Please check your network.";
+      ? `❌ نیٹ ورک خرابی: ${error.message || "براہ کرم انٹرنیٹ کنکشن چیک کریں۔"}`
+      : `❌ Network error: ${error.message || "Please check your internet connection."}`;
   }
 };
 
 /**
- * Specialized function for lab report analysis
+ * Specialized function for lab report analysis - FULLY DYNAMIC via AI
  */
 export const analyzeLabReportHF = async (
   reportText: string,
   language: "english" | "urdu" = "english",
 ): Promise<string> => {
-  const prompt =
+  const systemPrompt =
     language === "urdu"
-      ? `اس لیب رپورٹ کا تجزیہ کریں:
-
-${reportText}
-
-بتائیں:
+      ? `آپ ایک ماہر لیب رپورٹ تجزیہ کار ہیں۔ رپورٹ کا تفصیلی تجزیہ کریں اور بتائیں:
 1. نارمل اور غیر نارمل ویلیوز
 2. غیر نارمل ویلیوز کا مطلب
 3. کیا خطرناک ہے؟
 4. کیا کرنا چاہیے؟
-
 اگر کوئی ویلیو خطرناک ہو تو "⚠️ فوری طور پر ڈاکٹر سے رجوع کریں" لکھیں۔`
-      : `Analyze this lab report:
-
-${reportText}
-
-Tell:
+      : `You are an expert lab report analyzer. Analyze the report in detail and provide:
 1. Normal vs abnormal values
 2. What abnormal values mean
 3. Is it dangerous?
 4. What to do?
-
 If any value is dangerous, start with "⚠️ CONSULT DOCTOR IMMEDIATELY"`;
 
+  const userPrompt =
+    language === "urdu"
+      ? `اس لیب رپورٹ کا تجزیہ کریں:\n\n${reportText}`
+      : `Analyze this lab report:\n\n${reportText}`;
+
+  if (!HF_API_KEY) {
+    return language === "urdu"
+      ? "⚠️ API کلید سیٹ نہیں ہے۔"
+      : "⚠️ API key not configured.";
+  }
+
   try {
-    // Use FLAN-T5 for better analysis
-    const response = await fetch(`${HF_API_URL}${MODELS.labAnalysis}`, {
+    const response = await fetch(HF_CHAT_API_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        inputs: prompt,
-        parameters: {
-          max_length: 300,
-          min_length: 100,
-          temperature: 0.3, // Lower temperature for more focused analysis
-        },
+        model: MODELS.labAnalysis,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: 500,
+        temperature: 0.3,
       }),
     });
 
     if (!response.ok) {
+      const errorText = await response.text();
+      console.error("[HF] Lab analysis API error:", response.status, errorText);
+
+      if (response.status === 404 || response.status === 401) {
+        return language === "urdu"
+          ? '⚠️ API ٹوکن میں اجازت نہیں۔ "Write" اجازت والا نیا ٹوکن بنائیں۔'
+          : '⚠️ API token lacks inference permission. Create a new token with "Write" role at https://huggingface.co/settings/tokens';
+      }
+
       throw new Error(`API error: ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: ChatCompletionResponse = await response.json();
+    const result = data.choices?.[0]?.message?.content;
 
-    if (Array.isArray(data) && data[0]?.generated_text) {
-      return data[0].generated_text;
-    } else if (data.generated_text) {
-      return data.generated_text;
-    } else {
+    if (!result) {
       return language === "urdu"
-        ? "رپورٹ کا تجزیہ نہیں کر سکا۔"
-        : "Could not analyze the report.";
+        ? "رپورٹ کا تجزیہ نہیں کر سکا۔ دوبارہ کوشش کریں۔"
+        : "Could not analyze the report. Please try again.";
     }
-  } catch (error) {
-    console.error("Lab analysis error:", error);
+
+    return result.trim();
+  } catch (error: any) {
+    console.error("[HF] Lab analysis error:", error);
     return language === "urdu"
-      ? "رپورٹ کا تجزیہ کرنے میں خرابی۔"
-      : "Error analyzing report.";
+      ? `رپورٹ کا تجزیہ کرنے میں خرابی: ${error.message || ""}`
+      : `Error analyzing report: ${error.message || "Please try again."}`;
   }
 };
 
 /**
- * Doctor recommendation based on condition
+ * Doctor recommendation based on condition - FULLY DYNAMIC via AI
  */
 export const recommendDoctorHF = async (
   condition: string,
   symptoms: string,
   language: "english" | "urdu" = "english",
 ): Promise<string> => {
-  const prompt =
+  const systemPrompt =
     language === "urdu"
-      ? `مریض کی حالت: ${condition}
-علامات: ${symptoms}
-
-بتائیں:
+      ? `آپ ایک طبی مشیر AI ہیں۔ مریض کی حالت دیکھ کر بتائیں:
 1. کس ڈاکٹر سے رجوع کریں؟
 2. کتنی جلدی ملنا چاہیے؟
 3. ڈاکٹر کو کیا بتائیں؟
 4. کیا سوال پوچھیں؟`
-      : `Patient condition: ${condition}
-Symptoms: ${symptoms}
-
-Recommend:
+      : `You are a medical advisor AI. Based on the patient's condition, recommend:
 1. Which doctor to see?
 2. How urgent?
 3. What to tell doctor?
 4. Questions to ask?`;
 
+  const userPrompt =
+    language === "urdu"
+      ? `مریض کی حالت: ${condition}\nعلامات: ${symptoms}`
+      : `Patient condition: ${condition}\nSymptoms: ${symptoms}`;
+
+  if (!HF_API_KEY) {
+    return language === "urdu"
+      ? "⚠️ API کلید سیٹ نہیں ہے۔"
+      : "⚠️ API key not configured.";
+  }
+
   try {
-    const response = await fetch(`${HF_API_URL}${MODELS.medical}`, {
+    const response = await fetch(HF_CHAT_API_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        inputs: prompt,
-        parameters: {
-          max_length: 200,
-          temperature: 0.5,
-        },
+        model: MODELS.medical,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: 300,
+        temperature: 0.5,
       }),
     });
 
     if (!response.ok) {
+      if (response.status === 404 || response.status === 401) {
+        return language === "urdu"
+          ? '⚠️ API ٹوکن میں اجازت نہیں۔ "Write" اجازت والا نیا ٹوکن بنائیں۔'
+          : '⚠️ API token lacks inference permission. Create a new token with "Write" role.';
+      }
       throw new Error(`API error: ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: ChatCompletionResponse = await response.json();
+    const result = data.choices?.[0]?.message?.content;
 
-    if (Array.isArray(data) && data[0]?.generated_text) {
-      return data[0].generated_text;
+    if (!result) {
+      return language === "urdu"
+        ? "ڈاکٹر تجویز نہیں کر سکا۔"
+        : "Could not recommend doctor.";
     }
 
-    return language === "urdu"
-      ? "ڈاکٹر تجویز نہیں کر سکا۔"
-      : "Could not recommend doctor.";
-  } catch (error) {
-    console.error("Doctor recommendation error:", error);
+    return result.trim();
+  } catch (error: any) {
+    console.error("[HF] Doctor recommendation error:", error);
     return language === "urdu"
       ? "ڈاکٹر تجویز کرنے میں خرابی۔"
       : "Error recommending doctor.";
@@ -269,13 +449,17 @@ Recommend:
 };
 
 /**
- * Translate English to Urdu
+ * Translate English to Urdu using translation model
  */
 export const translateToUrduHF = async (
   englishText: string,
 ): Promise<string> => {
+  if (!HF_API_KEY) {
+    return englishText;
+  }
+
   try {
-    const response = await fetch(`${HF_API_URL}${MODELS.translation}`, {
+    const response = await fetch(`${HF_INFERENCE_URL}${MODELS.translation}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_API_KEY}`,
@@ -287,7 +471,9 @@ export const translateToUrduHF = async (
     });
 
     if (!response.ok) {
-      throw new Error(`Translation API error: ${response.status}`);
+      console.warn("[HF] Translation API error:", response.status);
+      // Fallback: use the chat model for translation
+      return await translateViaChatModel(englishText);
     }
 
     const data = await response.json();
@@ -296,9 +482,48 @@ export const translateToUrduHF = async (
       return data[0].translation_text;
     }
 
-    return englishText; // Return original if translation fails
+    // Fallback to chat-based translation
+    return await translateViaChatModel(englishText);
   } catch (error) {
-    console.error("Translation error:", error);
+    console.error("[HF] Translation error:", error);
+    // Fallback to chat-based translation
+    return await translateViaChatModel(englishText);
+  }
+};
+
+/**
+ * Fallback translation using chat completion model
+ */
+const translateViaChatModel = async (englishText: string): Promise<string> => {
+  try {
+    const response = await fetch(HF_CHAT_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${HF_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODELS.chat,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a translator. Translate the following English text to Urdu. Only output the Urdu translation, nothing else.",
+          },
+          { role: "user", content: englishText },
+        ],
+        max_tokens: 500,
+        temperature: 0.3,
+      }),
+    });
+
+    if (!response.ok) {
+      return englishText;
+    }
+
+    const data: ChatCompletionResponse = await response.json();
+    return data.choices?.[0]?.message?.content?.trim() || englishText;
+  } catch {
     return englishText;
   }
 };
@@ -309,16 +534,140 @@ export const translateToUrduHF = async (
 export const checkModelStatus = async (
   modelId: string = MODELS.chat,
 ): Promise<boolean> => {
+  if (!HF_API_KEY) return false;
+
   try {
-    const response = await fetch(`${HF_API_URL}${modelId}`, {
-      method: "HEAD",
+    const response = await fetch(HF_CHAT_API_URL, {
+      method: "POST",
       headers: {
         Authorization: `Bearer ${HF_API_KEY}`,
+        "Content-Type": "application/json",
       },
+      body: JSON.stringify({
+        model: modelId,
+        messages: [{ role: "user", content: "test" }],
+        max_tokens: 1,
+      }),
     });
 
-    return response.status === 200;
+    // 200 = ready, 503 = loading (still valid), anything else = error
+    return response.status === 200 || response.status === 503;
   } catch {
     return false;
+  }
+};
+
+/**
+ * Transcribe Audio using Whisper model
+ */
+export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
+  if (!HF_API_KEY) return "";
+
+  try {
+    console.log("[HF] Transcribing audio...");
+
+    // Fetch the audio file
+    const response = await fetch(audioUri);
+    const blob = await response.blob();
+
+    const inferenceResponse = await fetch(
+      `${HF_INFERENCE_URL}${MODELS.whisper}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${HF_API_KEY}`,
+          "Content-Type": "audio/wav", // Adjust based on recording format
+        },
+        body: blob,
+      },
+    );
+
+    if (!inferenceResponse.ok) {
+      const err = await inferenceResponse.text();
+      console.error("[HF] Whisper Error:", inferenceResponse.status, err);
+      return "";
+    }
+
+    const data = await inferenceResponse.json();
+    console.log("[HF] Transcription success");
+    return data.text || "";
+  } catch (error) {
+    console.error("[HF] Transcription exception:", error);
+    return "";
+  }
+};
+
+/**
+ * Analyze Image using Vision model
+ */
+export const analyzeImageHF = async (
+  imageUri: string,
+  prompt: string,
+  language: "english" | "urdu" = "english",
+): Promise<string> => {
+  if (!HF_API_KEY) return "API Key not configured";
+
+  try {
+    console.log("[HF] Analyzing image...");
+
+    // Convert image to base64
+    const response = await fetch(imageUri);
+    const blob = await response.blob();
+
+    const base64 = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        resolve(base64String.split(",")[1]);
+      };
+      reader.readAsDataURL(blob);
+    });
+
+    const systemPrompt =
+      language === "urdu"
+        ? "آپ ایک ہیلتھ اسسٹنٹ ہیں جو میڈیکل رپورٹس اور تصاویر کا تجزیہ کرتا ہے۔ سادہ اردو میں جواب دیں۔"
+        : "You are a health assistant analyzing medical reports and images. Provide a concise analysis.";
+
+    const fetchResponse = await fetch(HF_CHAT_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${HF_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODELS.vision,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: `${systemPrompt}\n\n${prompt}` },
+              {
+                type: "image_url",
+                image_url: {
+                  url: `data:image/jpeg;base64,${base64}`,
+                },
+              },
+            ],
+          },
+        ],
+        max_tokens: 500,
+      }),
+    });
+
+    if (!fetchResponse.ok) {
+      const err = await fetchResponse.text();
+      console.error("[HF] Vision Error:", fetchResponse.status, err);
+      return language === "urdu"
+        ? "تصویر کا تجزیہ کرنے میں ناکامی۔"
+        : "Failed to analyze image.";
+    }
+
+    const data: ChatCompletionResponse = await fetchResponse.json();
+    return data.choices?.[0]?.message?.content || "No analysis generated.";
+  } catch (error) {
+    console.error("[HF] Vision exception:", error);
+    return language === "urdu"
+      ? "خرابی پیش آگئی۔"
+      : "An error occurred during analysis.";
   }
 };

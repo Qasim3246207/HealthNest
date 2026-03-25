@@ -1,10 +1,13 @@
 import { auth, db, storage } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
 import {
-    analyzeLabReportHF,
-    generateHFResponse,
-    recommendDoctorHF,
-    translateToUrduHF,
+  analyzeLabReportHF,
+  generateHFResponse,
+  recommendDoctorHF,
+  translateToUrduHF,
+  validateApiKey,
+  transcribeAudioHF,
+  analyzeImageHF,
 } from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
@@ -14,24 +17,24 @@ import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import * as Animatable from "react-native-animatable";
 import {
-    Bubble,
-    Day,
-    GiftedChat,
-    IMessage,
-    InputToolbar,
-    Send,
-    Time,
+  Bubble,
+  Day,
+  GiftedChat,
+  IMessage,
+  InputToolbar,
+  Send,
+  Time,
 } from "react-native-gifted-chat";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -41,11 +44,11 @@ import * as Speech from "expo-speech";
 
 interface ToraAIChatProps {
   chatContext?:
-    | "nurse"
-    | "medicine-delivery"
-    | "general"
-    | "person"
-    | "lab-report";
+  | "nurse"
+  | "medicine-delivery"
+  | "general"
+  | "person"
+  | "lab-report";
   userName?: string;
   personName?: string;
   personAvatar?: string;
@@ -85,6 +88,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   const [showUploadOptions, setShowUploadOptions] = useState(false);
   const [language, setLanguage] = useState<"english" | "urdu">("english");
   const [uploading, setUploading] = useState(false);
+  const [apiKeyValid, setApiKeyValid] = useState<boolean | null>(null);
 
   // Clean up recording on unmount
   useEffect(() => {
@@ -94,6 +98,39 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       }
     };
   }, [recording]);
+
+  // Validate API Key on mount (only for AI mode)
+  useEffect(() => {
+    if (mode !== "ai") return;
+
+    const checkApiKey = async () => {
+      console.log("[ToraAI] Validating API key...");
+      const result = await validateApiKey();
+      setApiKeyValid(result.valid);
+
+      if (!result.valid) {
+        console.warn("[ToraAI] API Key issue:", result.error, result.details);
+
+        // Add a warning message to chat
+        const warningMsg: IMessage = {
+          _id: "api-warning-" + Date.now(),
+          text: `⚠️ ${result.details || "API key configuration issue detected."}`,
+          createdAt: new Date(),
+          user: {
+            _id: 2,
+            name: "System",
+            avatar: require("@/assets/png/logo.png"),
+          },
+        };
+
+        setAiMessages((prev) => GiftedChat.append(prev, [warningMsg]));
+      } else {
+        console.log("[ToraAI] API key validated successfully:", result.details);
+      }
+    };
+
+    checkApiKey();
+  }, [mode]);
 
   // Active messages based on mode
   const displayMessages = mode === "real" ? realMessages : aiMessages;
@@ -135,15 +172,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
     const chatUser = isAI
       ? {
-          _id: 2,
-          name: language === "urdu" ? "ٹورا" : "Tora",
-          avatar: require("@/assets/png/logo.png"),
-        }
+        _id: 2,
+        name: language === "urdu" ? "ٹورا" : "Tora",
+        avatar: require("@/assets/png/logo.png"),
+      }
       : {
-          _id: 2,
-          name: personName || "Support",
-          avatar: personAvatar,
-        };
+        _id: 2,
+        name: personName || "Support",
+        avatar: personAvatar,
+      };
 
     setAiMessages([
       {
@@ -257,69 +294,74 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       };
       setAiMessages((prev) => GiftedChat.append(prev, [processingMsg]));
 
-      // FOR DEMO: Simulate voice-to-text conversion
-      // In production, you'd send the audio file to a speech-to-text service
+      // Transcribe voice using Whisper
+      const transcribedText = await transcribeAudioHF(uri);
 
-      setTimeout(async () => {
-        // Remove processing message
-        setAiMessages((prev) =>
-          prev.filter((m) => m._id !== processingMsg._id),
+      if (!transcribedText) {
+        const failMsg: IMessage = {
+          _id: Math.random().toString(),
+          text: language === "urdu"
+            ? "معذرت، میں آپ کی آواز نہیں سمجھ سکا۔"
+            : "Sorry, I couldn't understand the audio.",
+          createdAt: new Date(),
+          user: { _id: 2, name: language === "urdu" ? "ٹورا" : "Tora" },
+        };
+        setAiMessages((prev) => GiftedChat.append(prev, [failMsg]));
+        setIsTyping(false);
+        return;
+      }
+
+      // Add user message with transcribed text
+      const userMessage: IMessage = {
+        _id: Math.random().toString(),
+        text: transcribedText,
+        createdAt: new Date(),
+        user: { _id: 1, name: userName },
+      };
+      setAiMessages((prev) => GiftedChat.append(prev, [userMessage]));
+
+      // Get AI response
+      setIsTyping(true);
+      try {
+        const systemContext =
+          language === "urdu"
+            ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
+            : `You are Tora, HealthNest's AI Assistant. User said: "${transcribedText}"`;
+
+        const responseText = await generateHFResponse(
+          transcribedText,
+          systemContext,
+          language,
         );
 
-        // Simulated transcribed text (for demo)
-        const transcribedText =
-          language === "urdu"
-            ? "مجھے بخار اور سر درد ہے"
-            : "I have fever and headache";
-
-        // Add user message with transcribed text
-        const userMessage: IMessage = {
+        const aiResponse: IMessage = {
           _id: Math.random().toString(),
-          text: transcribedText,
+          text: responseText,
           createdAt: new Date(),
-          user: { _id: 1, name: userName },
+          user: {
+            _id: 2,
+            name: language === "urdu" ? "ٹورا" : "Tora",
+            avatar: require("@/assets/png/logo.png"),
+          },
         };
-        setAiMessages((prev) => GiftedChat.append(prev, [userMessage]));
 
-        // Get AI response
-        setIsTyping(true);
-        try {
-          const systemContext =
-            language === "urdu"
-              ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
-              : `You are Tora, HealthNest's AI Assistant. User said: "${transcribedText}"`;
+        setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
 
-          const responseText = await generateHFResponse(
-            transcribedText,
-            systemContext,
-            language,
-          );
-
-          const aiResponse: IMessage = {
-            _id: Math.random().toString(),
-            text: responseText,
-            createdAt: new Date(),
-            user: {
-              _id: 2,
-              name: language === "urdu" ? "ٹورا" : "Tora",
-              avatar: require("@/assets/png/logo.png"),
-            },
-          };
-
-          setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
-
-          // Optional: Speak the response (text-to-speech)
-          if (language === "urdu") {
-            Speech.speak(responseText, { language: "ur-PK", rate: 0.9 });
-          } else {
-            Speech.speak(responseText, { language: "en-US", rate: 0.9 });
-          }
-        } catch (error) {
-          console.error("AI response error:", error);
-        } finally {
-          setIsTyping(false);
+        // Optional: Speak the response (text-to-speech)
+        if (language === "urdu") {
+          Speech.speak(responseText, { language: "ur-PK", rate: 0.9 });
+        } else {
+          Speech.speak(responseText, { language: "en-US", rate: 0.9 });
         }
-      }, 2000); // Simulate processing time
+      } catch (error) {
+        console.error("AI response error:", error);
+      } finally {
+        setIsTyping(false);
+        // Remove processing message
+        setAiMessages((prev) =>
+          prev.filter((m) => m._id !== processingMsg._id)
+        );
+      }
     } catch (error) {
       console.error("Failed to stop recording", error);
       Alert.alert("Error", "Failed to process recording");
@@ -476,35 +518,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       };
       setAiMessages((prev) => GiftedChat.append(prev, [analyzingMsg]));
 
-      // FOR DEMO: Simulate extracted text from report
-      const sampleReports = [
-        "Hemoglobin: 14 g/dL (Normal), WBC: 7,500 (Normal), Glucose: 280 mg/dL (HIGH), HbA1c: 8.5% (HIGH)",
-        "Hemoglobin: 8 g/dL (LOW), RBC: 3.2 million (LOW), Iron: 30 μg/dL (LOW)",
-        "Hemoglobin: 12 g/dL (Normal), WBC: 18,000 (HIGH), Neutrophils: 85% (HIGH), CRP: 45 mg/L (HIGH)",
-        "All values normal. Hemoglobin: 14.2, WBC: 6.5, Platelets: 250, Glucose: 95",
-      ];
-
-      // For demo, let user choose which report
-      const selectedReport = await new Promise((resolve) => {
-        Alert.alert("Demo Mode", "Select report type for analysis:", [
-          { text: "Normal Report", onPress: () => resolve(sampleReports[3]) },
-          {
-            text: "Diabetic (High Sugar)",
-            onPress: () => resolve(sampleReports[0]),
-          },
-          {
-            text: "Anemic (Low Blood)",
-            onPress: () => resolve(sampleReports[1]),
-          },
-          { text: "Infection", onPress: () => resolve(sampleReports[2]) },
-        ]);
-      });
+      // Analyze image using dynamic Vision model
+      const analysis = await analyzeImageHF(
+        fileUri,
+        "Extract medical data from this lab report and analyze it. Provide a summary of findings.",
+        language
+      );
 
       // Remove analyzing message
       setAiMessages((prev) => prev.filter((m) => m._id !== analyzingMsg._id));
-
-      // Analyze with Gemini
-      const analysis = await analyzeLabReport(selectedReport as string);
 
       // Check if doctor needed
       let finalResponse = analysis;
@@ -517,8 +539,8 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         analysis.includes("فوری")
       ) {
         doctorRecommended = true;
-        const condition = selectedReport as string;
-        const doctorRec = await recommendDoctor(condition);
+        // Recommend doctor based on the analysis text
+        const doctorRec = await recommendDoctor(analysis);
         finalResponse += "\n\n" + doctorRec;
       }
 
@@ -530,7 +552,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
       // Save to history
       await saveReportToHistory({
-        reportText: selectedReport,
+        reportText: "Analyzed from Image: " + fileName, // Store reference
         analysis: finalResponse,
         reportUrl: downloadUrl,
         doctorRecommended,
@@ -846,13 +868,13 @@ User: ${userName}`;
           mode === "real"
             ? undefined
             : () => (
-                <TouchableOpacity
-                  onPress={() => setShowUploadOptions(true)}
-                  style={styles.attachButton}
-                >
-                  <Ionicons name="attach" size={24} color={colors.primary} />
-                </TouchableOpacity>
-              )
+              <TouchableOpacity
+                onPress={() => setShowUploadOptions(true)}
+                style={styles.attachButton}
+              >
+                <Ionicons name="attach" size={24} color={colors.primary} />
+              </TouchableOpacity>
+            )
         }
       />
     );
@@ -918,9 +940,9 @@ User: ${userName}`;
           mode === "real" && realUser
             ? realUser
             : {
-                _id: 1,
-                name: userName,
-              }
+              _id: 1,
+              name: userName,
+            }
         }
         renderBubble={renderBubble}
         renderSend={renderSend}

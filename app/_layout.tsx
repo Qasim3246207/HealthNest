@@ -3,10 +3,10 @@ import { AuthProvider, useAuthContext } from "@/hooks/useFirebaseAuth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
 import {
-    Stack,
-    useRootNavigationState,
-    useRouter,
-    useSegments,
+  Stack,
+  useRootNavigationState,
+  useRouter,
+  useSegments,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -16,6 +16,7 @@ const PENDING_USER_KEY = "@healthnest_pending_user";
 const VERIFICATION_COMPLETE_KEY = "@healthnest_verification_complete";
 
 export default function RootLayout() {
+  console.log("RootLayout is rendering!!");
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ToastProvider>
@@ -146,19 +147,42 @@ function InnerLayout() {
 
   // Navigation logic
   useEffect(() => {
+    console.log("[RootLayout] Checking navigation state", {
+      fontsLoaded,
+      isLoading,
+      hasPendingUser,
+      pendingUserType,
+      segments,
+      navReady: !!rootNavigationState?.key,
+    });
+
     // Wait for navigation state to be ready
-    if (!rootNavigationState?.key) return;
+    if (!rootNavigationState?.key) {
+      console.log("[RootLayout] Navigation not ready yet...");
+      return;
+    }
+
     if (
       !fontsLoaded ||
       isLoading ||
       hasPendingUser === null ||
       pendingUserType === null
-    )
+    ) {
+      console.log("[RootLayout] Waiting for dependencies (auth/fonts)...");
       return;
+    }
 
-    const currentGroup = segments[0] as string | undefined;
-    const currentScreen = segments[1] as string | undefined;
+    const currentGroup = (segments as string[])[0] as string | undefined;
+    const currentScreen = (
+      (segments as string[]).length > 1 ? (segments as string[])[1] : undefined
+    ) as string | undefined;
     const fullPath = segments.join("/");
+
+    console.log("[RootLayout] Current Route:", {
+      currentGroup,
+      currentScreen,
+      fullPath,
+    });
 
     // User is NOT logged in
     if (!user) {
@@ -283,6 +307,7 @@ function InnerLayout() {
   // Render all screen groups - navigation logic handles access
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(admin)" />
       <Stack.Screen name="(nurse)" />
