@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "HealthNest",
-    "slug": "HealthNest",
+    "slug": "HealthNestApp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/png/HealthNest.png",
@@ -42,10 +42,6 @@
       ],
       "expo-font",
       "@react-native-community/datetimepicker"
-    ],
-    "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
-    }
+    ]
   }
 }
