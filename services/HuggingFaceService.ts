@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system/legacy";
 /**
  * HuggingFace Inference API Service
  *
@@ -13,8 +14,7 @@ const rawApiKey = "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";
 const HF_API_KEY = rawApiKey.replace(/;$/, "").trim();
 
 // Use the standard inference base endpoint for v1 chat completions
-const HF_CHAT_API_URL =
-  "https://router.huggingface.co/v1/chat/completions"; // Legacy inference API for non-chat tasks (translation, etc.)
+const HF_CHAT_API_URL = "https://router.huggingface.co/v1/chat/completions"; // Legacy inference API for non-chat tasks (translation, etc.)
 const HF_INFERENCE_URL = "https://router.huggingface.co/hf-inference/models/";
 
 // Models for different tasks
@@ -32,7 +32,7 @@ const MODELS = {
   // For voice transcription
   whisper: "openai/whisper-large-v3-turbo",
   // For image/vision analysis
-  vision: "meta-llama/Llama-3.2-11B-Vision-Instruct",
+  vision: "Qwen/Qwen2.5-VL-72B-Instruct",
 };
 
 interface ChatMessage {
@@ -567,8 +567,24 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
     console.log("[HF] Transcribing audio...");
 
     // Fetch the audio file
-    const response = await fetch(audioUri);
-    const blob = await response.blob();
+    let blob: Blob;
+    try {
+      const response = await fetch(audioUri);
+      blob = await response.blob();
+    } catch (e) {
+      blob = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.onload = function () {
+          resolve(xhr.response);
+        };
+        xhr.onerror = function () {
+          reject(new TypeError("Network request failed"));
+        };
+        xhr.responseType = "blob";
+        xhr.open("GET", audioUri, true);
+        xhr.send(null);
+      });
+    }
 
     const inferenceResponse = await fetch(
       `${HF_INFERENCE_URL}${MODELS.whisper}`,
@@ -576,7 +592,7 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
         method: "POST",
         headers: {
           Authorization: `Bearer ${HF_API_KEY}`,
-          "Content-Type": "audio/wav", // Adjust based on recording format
+          "Content-Type": "audio/m4a", // Adjust based on recording format
         },
         body: blob,
       },
@@ -585,7 +601,13 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
     if (!inferenceResponse.ok) {
       const err = await inferenceResponse.text();
       console.error("[HF] Whisper Error:", inferenceResponse.status, err);
-      return "";
+      try {
+        const errorJson = JSON.parse(err);
+        if (errorJson.error && errorJson.error.includes("loading")) {
+          return "Error: The AI voice model is currently loading. Please try again in a few seconds.";
+        }
+      } catch (e) {}
+      return "Error: Could not transcribe audio. " + err.substring(0, 50);
     }
 
     const data = await inferenceResponse.json();
@@ -608,25 +630,17 @@ export const analyzeImageHF = async (
   if (!HF_API_KEY) return "API Key not configured";
 
   try {
-    console.log("[HF] Analyzing image...");
+    console.log("[HF] Analyzing image...", imageUri);
 
-    // Convert image to base64
-    const response = await fetch(imageUri);
-    const blob = await response.blob();
-
-    const base64 = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        resolve(base64String.split(",")[1]);
-      };
-      reader.readAsDataURL(blob);
+    // Read the file directly to base64 using expo-file-system
+    const base64 = await FileSystem.readAsStringAsync(imageUri, {
+      encoding: "base64",
     });
 
     const systemPrompt =
       language === "urdu"
-        ? "آپ ایک ہیلتھ اسسٹنٹ ہیں جو میڈیکل رپورٹس اور تصاویر کا تجزیہ کرتا ہے۔ سادہ اردو میں جواب دیں۔"
-        : "You are a health assistant analyzing medical reports and images. Provide a concise analysis.";
+        ? "آپ ایک ہیلتھ اسسٹنٹ ہیں جو میڈیکل رپورٹس اور تصاویر کا تجزیہ کرتا ہے۔ IMPORTANT: You must read and analyze the image, but YOU MUST REPLY ENTIRELY IN URDU LANGUAGE. Explain the medical terms in very simple layman's language so that a normal person can easily understand it."
+        : "You are a health assistant analyzing medical reports and images. You MUST ALWAYS reply in English. Analyze the image to extract data, and explain the medical terms in very simple layman's language so that a normal person can easily understand it.";
 
     const fetchResponse = await fetch(HF_CHAT_API_URL, {
       method: "POST",

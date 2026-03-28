@@ -1,22 +1,32 @@
-import { db, storage } from "@/config/firebase";
+import { db } from "@/config/firebase";
+import * as FileSystem from "expo-file-system/legacy";
 import {
-    addDoc,
-    collection,
-    doc,
-    getDoc,
-    getDocs,
-    onSnapshot,
-    query,
-    Timestamp,
-    updateDoc,
-    where,
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  Timestamp,
+  updateDoc,
+  where,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import NotificationService from "./NotificationService";
 
 // Verification Types
-export type VerificationStatus = "pending" | "under_review" | "approved" | "rejected" | "expired";
-export type DocumentType = "cnic_front" | "cnic_back" | "selfie" | "passport" | "driving_license";
+export type VerificationStatus =
+  | "pending"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "expired";
+export type DocumentType =
+  | "cnic_front"
+  | "cnic_back"
+  | "selfie"
+  | "passport"
+  | "driving_license";
 
 // Verification Request Interface
 export interface VerificationRequest {
@@ -80,41 +90,31 @@ interface VerificationResult {
 
 class VerificationService {
   private collectionName = "verificationRequests";
-  
+
   // Test mode flag
   private isTestMode = true;
 
   // ==================== UPLOAD METHODS ====================
 
-  // Upload verification document
+  // Upload verification document (Directly to Firestore as Base64)
   async uploadDocument(
     userId: string,
     documentType: DocumentType,
-    imageUri: string
+    imageUri: string,
   ): Promise<string> {
     try {
-      // Convert URI to blob
-      const response = await fetch(imageUri);
-      const blob = await response.blob();
+      // Read file directly to Base64 using Expo FileSystem
+      const base64Image = await FileSystem.readAsStringAsync(imageUri, {
+        encoding: "base64",
+      });
 
-      // Create unique file path
-      const fileName = `${userId}/${documentType}_${Date.now()}.jpg`;
-      const storageRef = ref(storage, `verifications/${fileName}`);
-
-      // Upload to Firebase Storage
-      await uploadBytes(storageRef, blob);
-
-      // Get download URL
-      const downloadUrl = await getDownloadURL(storageRef);
-
-      return downloadUrl;
+      // Return as Data URL to store directly in Firestore
+      return `data:image/jpeg;base64,${base64Image}`;
     } catch (error) {
-      console.error("Error uploading document:", error);
+      console.error("Error reading document to base64:", error);
       throw error;
     }
-  }
-
-  // ==================== VERIFICATION METHODS ====================
+  } // ==================== VERIFICATION METHODS ====================
 
   // Submit verification request
   async submitVerification(
@@ -124,7 +124,7 @@ class VerificationService {
     userPhone: string,
     cnicFrontUri: string,
     cnicBackUri: string,
-    selfieUri: string
+    selfieUri: string,
   ): Promise<string> {
     try {
       // Upload all documents
@@ -136,8 +136,16 @@ class VerificationService {
 
       // Create verification request
       const documents: VerificationDocument[] = [
-        { type: "cnic_front", imageUrl: cnicFrontUrl, uploadedAt: Timestamp.now() },
-        { type: "cnic_back", imageUrl: cnicBackUrl, uploadedAt: Timestamp.now() },
+        {
+          type: "cnic_front",
+          imageUrl: cnicFrontUrl,
+          uploadedAt: Timestamp.now(),
+        },
+        {
+          type: "cnic_back",
+          imageUrl: cnicBackUrl,
+          uploadedAt: Timestamp.now(),
+        },
         { type: "selfie", imageUrl: selfieUrl, uploadedAt: Timestamp.now() },
       ];
 
@@ -163,7 +171,7 @@ class VerificationService {
         "status",
         "New Verification Request",
         `${userName} has submitted identity verification documents.`,
-        { requestId: docRef.id }
+        { requestId: docRef.id },
       );
 
       return docRef.id;
@@ -176,7 +184,7 @@ class VerificationService {
   // Simulate third-party verification (Test Mode)
   private async runAutomaticVerification(
     requestId: string,
-    documents: VerificationDocument[]
+    documents: VerificationDocument[],
   ): Promise<void> {
     try {
       // Simulate API call delay
@@ -204,7 +212,9 @@ class VerificationService {
   private simulateVerification(): VerificationResult {
     // Random success rate for testing (80% success)
     const isSuccess = Math.random() > 0.2;
-    const faceMatchScore = isSuccess ? 85 + Math.random() * 15 : 40 + Math.random() * 30;
+    const faceMatchScore = isSuccess
+      ? 85 + Math.random() * 15
+      : 40 + Math.random() * 30;
 
     return {
       success: isSuccess && faceMatchScore > 70,
@@ -217,7 +227,9 @@ class VerificationService {
         address: "House 123, Street 45, Lahore",
         expiryDate: "2030-12-31",
       },
-      message: isSuccess ? "Verification successful" : "Face match failed or document unclear",
+      message: isSuccess
+        ? "Verification successful"
+        : "Face match failed or document unclear",
     };
   }
 
@@ -227,7 +239,7 @@ class VerificationService {
   async approveVerification(
     requestId: string,
     adminId: string,
-    notes?: string
+    notes?: string,
   ): Promise<void> {
     try {
       const requestRef = doc(db, this.collectionName, requestId);
@@ -246,7 +258,7 @@ class VerificationService {
         updatedAt: Timestamp.now(),
         // Set expiry to 2 years from now
         expiresAt: Timestamp.fromDate(
-          new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000)
+          new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000),
         ),
       });
 
@@ -263,7 +275,7 @@ class VerificationService {
         "status",
         "Identity Verified!",
         "Your identity has been verified successfully. You now have access to all features.",
-        { requestId }
+        { requestId },
       );
     } catch (error) {
       console.error("Error approving verification:", error);
@@ -275,7 +287,7 @@ class VerificationService {
   async rejectVerification(
     requestId: string,
     adminId: string,
-    reason: string
+    reason: string,
   ): Promise<void> {
     try {
       const requestRef = doc(db, this.collectionName, requestId);
@@ -299,7 +311,7 @@ class VerificationService {
         "status",
         "Verification Update",
         `Your identity verification was not successful. Reason: ${reason}`,
-        { requestId }
+        { requestId },
       );
     } catch (error) {
       console.error("Error rejecting verification:", error);
@@ -310,11 +322,13 @@ class VerificationService {
   // ==================== QUERY METHODS ====================
 
   // Get user's verification status
-  async getUserVerificationStatus(userId: string): Promise<VerificationRequest | null> {
+  async getUserVerificationStatus(
+    userId: string,
+  ): Promise<VerificationRequest | null> {
     try {
       const q = query(
         collection(db, this.collectionName),
-        where("userId", "==", userId)
+        where("userId", "==", userId),
       );
 
       const snapshot = await getDocs(q);
@@ -349,14 +363,14 @@ class VerificationService {
   // Admin: Listen to all verification requests
   listenToVerificationRequests(
     callback: (requests: VerificationRequest[]) => void,
-    statusFilter?: VerificationStatus
+    statusFilter?: VerificationStatus,
   ) {
     let q = query(collection(db, this.collectionName));
 
     if (statusFilter) {
       q = query(
         collection(db, this.collectionName),
-        where("status", "==", statusFilter)
+        where("status", "==", statusFilter),
       );
     }
 
@@ -372,7 +386,9 @@ class VerificationService {
   }
 
   // Get verification by ID
-  async getVerificationById(requestId: string): Promise<VerificationRequest | null> {
+  async getVerificationById(
+    requestId: string,
+  ): Promise<VerificationRequest | null> {
     try {
       const docSnap = await getDoc(doc(db, this.collectionName, requestId));
       if (!docSnap.exists()) return null;
@@ -392,7 +408,7 @@ class VerificationService {
     try {
       const q = query(
         collection(db, this.collectionName),
-        where("status", "in", ["pending", "under_review"])
+        where("status", "in", ["pending", "under_review"]),
       );
 
       const snapshot = await getDocs(q);
@@ -406,11 +422,11 @@ class VerificationService {
   // Listen to a single user's verification
   listenToUserVerification(
     userId: string,
-    callback: (verification: VerificationRequest | null) => void
+    callback: (verification: VerificationRequest | null) => void,
   ) {
     const q = query(
       collection(db, this.collectionName),
-      where("userId", "==", userId)
+      where("userId", "==", userId),
     );
 
     return onSnapshot(q, (snapshot) => {
@@ -418,7 +434,7 @@ class VerificationService {
         callback(null);
         return;
       }
-      
+
       // Get the most recent verification
       const verifications = snapshot.docs
         .map((doc) => ({
@@ -426,25 +442,33 @@ class VerificationService {
           ...(doc.data() as Omit<VerificationRequest, "id">),
         }))
         .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-      
+
       callback(verifications[0]);
     });
   }
 
   // Alias for admin verifications screen
   listenToAllVerifications(
-    callback: (requests: VerificationRequest[]) => void
+    callback: (requests: VerificationRequest[]) => void,
   ) {
     return this.listenToVerificationRequests(callback);
   }
 
   // Admin approve verification
-  async adminApproveVerification(requestId: string, adminId: string, notes?: string): Promise<void> {
+  async adminApproveVerification(
+    requestId: string,
+    adminId: string,
+    notes?: string,
+  ): Promise<void> {
     return this.approveVerification(requestId, adminId, notes);
   }
 
   // Admin reject verification
-  async adminRejectVerification(requestId: string, adminId: string, reason: string): Promise<void> {
+  async adminRejectVerification(
+    requestId: string,
+    adminId: string,
+    reason: string,
+  ): Promise<void> {
     return this.rejectVerification(requestId, adminId, reason);
   }
 }

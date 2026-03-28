@@ -21,6 +21,7 @@
         "backgroundColor": "#00C389",
         "foregroundImage": "./assets/png/HealthNest.png"
       },
+      "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.healthnest.app"
@@ -41,7 +42,8 @@
         }
       ],
       "expo-font",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-asset"
     ]
   }
 }
