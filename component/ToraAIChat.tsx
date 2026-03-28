@@ -21,9 +21,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -60,14 +58,12 @@ interface ToraAIChatProps {
   personAvatar?: string;
   isAI?: boolean;
 
-  // Real Chat Props
   mode?: "ai" | "real";
   messages?: IMessage[];
   onSend?: (messages: IMessage[]) => void;
   user?: { _id: string | number; name?: string; avatar?: string };
 }
 
-// Enhanced message type for lab reports
 interface LabReportData {
   reportText?: string;
   analysis?: string;
@@ -94,6 +90,9 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   const [isTyping, setIsTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const recordingRef = useRef<Audio.Recording | null>(null);
+  const stopRecordingInProgressRef = useRef(false);
+  const autoStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showUploadOptions, setShowUploadOptions] = useState(false);
   const [language, setLanguage] = useState<"english" | "urdu">("english");
   const [uploading, setUploading] = useState(false);
@@ -104,17 +103,24 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   // Clean up recording on unmount
   useEffect(() => {
     return () => {
-      if (recording) {
-        recording.getStatusAsync().then((status) => {
-          if (!status.isDoneRecording) {
-            recording
-              .stopAndUnloadAsync()
-              .catch((e) => console.log("Cleanup error", e));
+      if (autoStopTimeoutRef.current) {
+        clearTimeout(autoStopTimeoutRef.current);
+        autoStopTimeoutRef.current = null;
+      }
+
+      const currentRecording = recordingRef.current;
+      if (currentRecording) {
+        currentRecording.stopAndUnloadAsync().catch((error: any) => {
+          const message = String(error?.message || error || "");
+          if (!message.includes("Recorder does not exist")) {
+            console.log("Cleanup error", error);
           }
         });
       }
+
+      recordingRef.current = null;
     };
-  }, [recording]);
+  }, []);
 
   const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
 
@@ -161,7 +167,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       const chatUser = isAI
         ? {
             _id: 2,
-            name: language === "urdu" ? "Ù¹ÙˆØ±Ø§" : "Tora",
+            name: language === "urdu" ? "ٹورا" : "Tora",
             avatar: require("@/assets/png/logo.png"),
           }
         : {
@@ -201,25 +207,24 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           return `Hello! How can I help you with your medicine delivery?`;
         }
 
-        const greeting =
-          language === "urdu" ? "Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÛŒÚ©Ù…" : "Hello";
+        const greeting = language === "urdu" ? "السلام علیکم" : "Hello";
 
         switch (chatContext) {
           case "nurse":
             return language === "urdu"
-              ? `${greeting} ${userName}! Ù…ÛŒÚº Ù¹ÙˆØ±Ø§ ÛÙˆÚºØŒ Ø¢Ù¾ Ú©Ø§ AI ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹Û” Ù…ÛŒÚº Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø¹Ù„Ø§Ù…Ø§Øª Ø¨ØªØ§ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§ÙˆØ± Ø§Ø±Ø¯Ùˆ Ù…ÛŒÚº Ø¨Ú¾ÛŒ Ø¬ÙˆØ§Ø¨ Ø¯Û’ Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس کا تجزیہ کر سکتا ہوں، علامات بتا سکتا ہوں، اور اردو میں بھی جواب دے سکتا ہوں۔`
               : `${greeting} ${userName}! I'm Tora, your AI health assistant. I can analyze lab reports, explain symptoms, and even respond in Urdu. How can I assist you today?`;
           case "medicine-delivery":
             return language === "urdu"
-              ? `${greeting} ${userName}! Ù…ÛŒÚº Ø¢Ù¾ Ú©ÛŒ Ø¯ÙˆØ§ Ú©ÛŒ ÚˆÛŒÙ„ÛŒÙˆØ±ÛŒ Ù…ÛŒÚº Ù…Ø¯Ø¯ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              ? `${greeting} ${userName}! میں آپ کی دوا کی ڈیلیوری میں مدد کر سکتا ہوں۔`
               : `${greeting} ${userName}! I can help track your medicine delivery and answer questions.`;
           case "lab-report":
             return language === "urdu"
-              ? `${greeting}! Ù…ÛŒÚº Ø¢Ù¾ Ú©ÛŒ Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹ Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ” Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø±Ù¾ÙˆØ±Ù¹ Ø§Ù¾ Ù„ÙˆÚˆ Ú©Ø±ÛŒÚºÛ”`
+              ? `${greeting}! میں آپ کی لیب رپورٹ کا تجزیہ کر سکتا ہوں۔ براہ کرم رپورٹ اپ لوڈ کریں۔`
               : `${greeting}! I can analyze your lab report. Please upload your report using the 📎 button below.`;
           default:
             return language === "urdu"
-              ? `${greeting} ${userName}! Ù…ÛŒÚº Ù¹ÙˆØ±Ø§ ÛÙˆÚºØŒ Ø¢Ù¾ Ú©Ø§ AI ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹Û” Ù…ÛŒÚº Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ù¾Ú‘Ú¾ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§Ø±Ø¯Ùˆ Ù…ÛŒÚº Ø¬ÙˆØ§Ø¨ Ø¯Û’ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§ÙˆØ± ÚˆØ§Ú©Ù¹Ø± ØªØ¬ÙˆÛŒØ² Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس پڑھ سکتا ہوں، اردو میں جواب دے سکتا ہوں، اور ڈاکٹر تجویز کر سکتا ہوں۔`
               : `${greeting} ${userName}! I'm Tora, your AI health companion. I can read lab reports, respond in Urdu, and recommend doctors if needed.`;
         }
       };
@@ -250,10 +255,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           .filter(
             (m) =>
               !m._id.toString().startsWith("api-warning") &&
-              m.text !== "ðŸ“¤ Uploading report..." &&
-              !m.text?.includes("Ø±Ù¾ÙˆØ±Ù¹ Ø§Ù¾ Ù„ÙˆÚˆ ÛÙˆ Ø±ÛÛŒ") &&
-              m.text !== "ðŸ” Analyzing report..." &&
-              !m.text?.includes("Ø±Ù¾ÙˆØ±Ù¹ Ú©Ø§ ØªØ¬Ø²ÛŒÛ ÛÙˆ Ø±ÛØ§"),
+              m.text !== "📤 Uploading report..." &&
+              !m.text?.includes("📤 رپورٹ اپ لوڈ ہو رہی ہے") &&
+              m.text !== "🔍 Analyzing report..." &&
+              !m.text?.includes("🔍 رپورٹ کا تجزیہ ہو رہا ہے"),
           )
           .map((m) => {
             // Strip large base64 strings to prevent Android CursorWindow crashes
@@ -397,6 +402,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   // Start Recording
   const startRecording = async () => {
     try {
+      if (stopRecordingInProgressRef.current) {
+        return;
+      }
+
       // Request permissions
       const permission = await Audio.requestPermissionsAsync();
 
@@ -425,6 +434,12 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         Audio.RecordingOptionsPresets.HIGH_QUALITY,
       );
 
+      if (autoStopTimeoutRef.current) {
+        clearTimeout(autoStopTimeoutRef.current);
+        autoStopTimeoutRef.current = null;
+      }
+
+      recordingRef.current = recording;
       setRecording(recording);
       setIsRecording(true);
 
@@ -441,10 +456,8 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       setAiMessages((prev) => GiftedChat.append(prev, [recordingMsg]));
 
       // Auto-stop after 60 seconds
-      setTimeout(async () => {
-        if (recording) {
-          await stopRecording();
-        }
+      autoStopTimeoutRef.current = setTimeout(() => {
+        void stopRecording();
       }, 60000);
     } catch (error) {
       console.error("Failed to start recording", error);
@@ -454,23 +467,44 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
   // Stop Recording and Process
   const stopRecording = async () => {
+    if (stopRecordingInProgressRef.current) {
+      return;
+    }
+
     try {
-      if (!isRecording || !recording) {
+      const currentRecording = recordingRef.current || recording;
+      if (!currentRecording) {
         return;
       }
+
+      stopRecordingInProgressRef.current = true;
       setIsRecording(false);
       console.log("Stopping recording...");
 
-      const currentRecording = recording;
-      setRecording(null); // Clear state immediately to prevent double calls
+      if (autoStopTimeoutRef.current) {
+        clearTimeout(autoStopTimeoutRef.current);
+        autoStopTimeoutRef.current = null;
+      }
 
       const status = await currentRecording.getStatusAsync();
       if (status.isDoneRecording) {
         // Already stopped/unloaded
+        recordingRef.current = null;
+        setRecording(null);
         return;
       }
 
-      await currentRecording.stopAndUnloadAsync();
+      try {
+        await currentRecording.stopAndUnloadAsync();
+      } catch (error: any) {
+        const message = String(error?.message || error || "");
+        if (!message.includes("Recorder does not exist")) {
+          throw error;
+        }
+      }
+
+      recordingRef.current = null;
+      setRecording(null);
       const uri = currentRecording.getURI();
 
       if (!uri) {
@@ -493,64 +527,76 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       // Transcribe voice using Whisper
       const transcribedText = await transcribeAudioHF(uri);
 
-      if (!transcribedText) {
+      if (!transcribedText || transcribedText.startsWith("Error:")) {
         setAiMessages((prev) =>
           prev.filter((m) => m._id !== processingMsg._id),
         );
-        Alert.alert("Error", "Could not transcribe audio");
+        Alert.alert(
+          "Transcription Failed",
+          transcribedText || "Could not transcribe audio",
+        );
         return;
       }
 
-      // Check for Urdu response requirement from transcribed text or context
-      const isUrduRequired =
-        language === "urdu" ||
-        transcribedText.includes("urdu") ||
-        userName.toLowerCase().includes("urdu");
+      // Language detection for voice:
+      // We will check the transcribed text. If it contains Urdu characters, we treat it as Urdu.
+      // Else if it contains English characters, we treat it as English.
+      let detectedLanguage: "english" | "urdu" = language;
 
-      // Reject mismatching voice languages
-      // 1. If English mode but we detect Urdu characters or common Urdu romanized patterns in the Whisper output
-      // 2. Or Whisper transcribed it in English but the mode is Urdu (less strict, but handles pure english input)
-      // Whisper can sometimes translate speech automatically, so we'll check if it output Urdu script while in English mode.
-      let validationError = null;
-      if (language === "english" && transcribedText.match(/[\u0600-\u06FF]/)) {
-        validationError =
-          "Please use English language for voice input when English mode is selected.";
-      } else if (
-        language === "urdu" &&
-        !transcribedText.match(/[\u0600-\u06FF]/) &&
-        transcribedText.match(/[a-zA-Z]/)
-      ) {
-        validationError =
-          "براہ مہربانی جب اردو موڈ منتخب ہو تو وائس کے لیے اردو زبان استعمال کریں۔";
+      // Ensure that Devanagari/Hindi scripts are strictly detected as part of Urdu intent
+      // We will allow users speaking Urdu (but transcribed as Devanagari by Whisper) to act as Urdu.
+      const hasUrdu = /[\u0600-\u06FF]/.test(transcribedText);
+      const hasDevanagari = /[\u0900-\u097F]/.test(transcribedText);
+      const hasEnglish = /[a-zA-Z]/.test(transcribedText);
+
+      // We explicitly override the chat language for this specific voice message
+      // based on what they actually spoke, instead of rejecting it.
+      if (hasUrdu || hasDevanagari) {
+        detectedLanguage = "urdu";
+      } else if (hasEnglish) {
+        detectedLanguage = "english";
       }
 
-      if (validationError) {
-        // Replace processing message with the error
+      let displayedText = transcribedText;
+
+      // Always display in Urdu script if the current UI language is set to 'urdu'
+      // Or if it was detected as Urdu context but transcribed in Devnagari/English.
+      const shouldTranslateToUrdu =
+        (language === "urdu" && !hasUrdu) ||
+        (detectedLanguage === "urdu" &&
+          (hasDevanagari || hasEnglish) &&
+          !hasUrdu);
+
+      if (shouldTranslateToUrdu) {
         setAiMessages((prev) =>
           prev.map((msg) =>
             msg._id === processingMsg._id
               ? {
                   ...msg,
-                  text: validationError,
-                  user: {
-                    _id: 2,
-                    name: language === "urdu" ? "ٹورا" : "Tora",
-                    avatar: require("@/assets/png/logo.png"),
-                  },
+                  text: "ترجمہ ہو رہا ہے...", // translating prompt...
+                  user: { _id: 1, name: userName },
                 }
               : msg,
           ),
         );
-        return;
+
+        try {
+          const urduPrompt = await translateToUrduHF(transcribedText);
+          if (urduPrompt && !urduPrompt.startsWith("Error")) {
+            displayedText = urduPrompt;
+          }
+        } catch (e) {
+          console.error("Failed to translate user prompt to Urdu script", e);
+        }
       }
 
-      // Replace processing message with transcribed text
+      // Replace processing message with transcribed text (translated to Urdu script if needed)
       setAiMessages((prev) =>
         prev.map((msg) =>
           msg._id === processingMsg._id
             ? {
                 ...msg,
-                text: transcribedText,
+                text: displayedText,
                 user: { _id: 1, name: userName },
               }
             : msg,
@@ -562,22 +608,21 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       setIsTyping(true);
 
       const systemContext =
-        language === "urdu"
-          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
-          : `You are Tora, HealthNest's AI Assistant. User said:\n  "${transcribedText}"`;
+        detectedLanguage === "urdu"
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ صارف نے کہا: "${displayedText}"\n\nآپ کو صرف اور صرف اردو زبان (Urdu script / Arabic letters) میں جواب دینا ہے۔ رومن اردو یا ہندی کا استعمال بالکل نہ کریں۔`
+          : `You are Tora, HealthNest's AI Assistant. User said:\n  "${displayedText}"\n\nYou MUST reply in English.`;
 
       const responseText = await generateHFResponse(
-        transcribedText,
+        displayedText,
         systemContext,
-        language,
+        detectedLanguage,
       );
 
       if (cancelRequest.current) return;
 
       let finalResponseText = responseText;
-      if (isUrduRequired && language !== "urdu") {
-        finalResponseText =
-          (await translateToUrduHF(responseText)) || responseText;
+      if (detectedLanguage === "urdu" && language !== "urdu") {
+        // Should we force translate? No, because we already set the context language perfectly.
       }
 
       if (cancelRequest.current) return;
@@ -602,7 +647,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       Alert.alert("Error", "Failed to process recording");
       setIsRecording(false);
       setRecording(null);
+      recordingRef.current = null;
       setIsTyping(false); // Also stop typing on err
+    } finally {
+      stopRecordingInProgressRef.current = false;
     }
   };
 
@@ -682,7 +730,6 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       let fileUri = "";
       let fileName = "";
       let fileType = "";
-      let fileBase64 = "";
 
       if (type === "camera") {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -695,7 +742,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         }
 
         const result = await ImagePicker.launchCameraAsync({
-          mediaTypes: ["images"],
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
           quality: 0.8,
           base64: true,
         });
@@ -704,11 +751,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           fileUri = result.assets[0].uri;
           fileName = `report_${Date.now()}.jpg`;
           fileType = "image";
-          fileBase64 = result.assets[0].base64 || "";
         }
       } else if (type === "gallery") {
         const result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
           quality: 0.8,
           base64: true,
         });
@@ -717,7 +763,6 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
           fileUri = result.assets[0].uri;
           fileName = `report_${Date.now()}.jpg`;
           fileType = "image";
-          fileBase64 = result.assets[0].base64 || "";
         }
       } else {
         const result = await DocumentPicker.getDocumentAsync({
@@ -753,20 +798,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
       // Upload to Firebase Storage
       const user = auth.currentUser;
-      if (!user) {
-        Alert.alert("Error", "Please login first");
-        return;
+
+      let downloadUrl = fileUri;
+      if (fileType === "image") {
+        // Read image to Base64 for preview + vision model-friendly flow
+        const base64Data = await FileSystem.readAsStringAsync(fileUri, {
+          encoding: "base64",
+        });
+        downloadUrl = `data:image/jpeg;base64,${base64Data}`;
       }
-
-      // Read file directly to Base64 using Expo FileSystem
-      const base64Data = await FileSystem.readAsStringAsync(fileUri, {
-        encoding: "base64",
-      });
-
-      const contentType = fileType.startsWith("image")
-        ? "image/jpeg"
-        : "application/pdf";
-      const downloadUrl = `data:${contentType};base64,${base64Data}`;
 
       // Update message with upload complete
       setAiMessages((prev) => prev.filter((m) => m._id !== processingMsg._id));
@@ -774,7 +814,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       // Add user image message so they can see what they uploaded
       const userImageMsg: IMessage = {
         _id: Math.random().toString(),
-        text: "", // No text, just the attachment
+        text: fileType === "pdf" ? `📄 ${fileName}` : "",
         image: fileType === "image" ? downloadUrl : undefined,
         createdAt: new Date(),
         user: { _id: 1, name: userName },
@@ -799,12 +839,20 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       };
       setAiMessages((prev) => GiftedChat.append(prev, [analyzingMsg]));
 
-      // Analyze image using dynamic Vision model
-      const analysis = await analyzeImageHF(
-        fileUri,
-        "Extract medical data from this lab report and analyze it. Provide a summary of findings.",
-        language,
-      );
+      let analysis = "";
+      if (fileType === "pdf") {
+        analysis =
+          language === "urdu"
+            ? "پی ڈی ایف رپورٹ اپ لوڈ ہو گئی ہے۔ فی الحال بہترین نتائج کے لیے براہ کرم رپورٹ کی واضح تصویر (image) اپ لوڈ کریں۔"
+            : "PDF report uploaded successfully. For best analysis results, please upload a clear image of the report.";
+      } else {
+        // Analyze image using dynamic Vision model
+        analysis = await analyzeImageHF(
+          fileUri,
+          "Extract medical data from this lab report and analyze it. Provide a summary of findings.",
+          language,
+        );
+      }
 
       if (cancelRequest.current) return;
 
@@ -839,12 +887,14 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       if (cancelRequest.current) return;
 
       // Save to history
-      await saveReportToHistory({
-        reportText: "Analyzed from Image: " + fileName, // Store reference
-        analysis: finalResponse,
-        reportUrl: downloadUrl,
-        doctorRecommended,
-      });
+      if (user) {
+        await saveReportToHistory({
+          reportText: "Analyzed from Image: " + fileName, // Store reference
+          analysis: finalResponse,
+          reportUrl: downloadUrl,
+          doctorRecommended,
+        });
+      }
 
       // Send result message
       const resultMessage: IMessage = {
@@ -1158,7 +1208,10 @@ User: ${userName}`;
         {...restProps}
         containerStyle={[
           styles.inputToolbar,
-          { paddingBottom: Math.max(insets.bottom, 10) },
+          {
+            paddingBottom: Math.max(insets.bottom, 10),
+            paddingTop: 8,
+          },
         ]}
         primaryStyle={styles.inputPrimary}
         renderActions={
@@ -1258,11 +1311,8 @@ User: ${userName}`;
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+    <View style={styles.container}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         <GiftedChat
           messages={displayMessages}
           onSend={(messages) => onSend(messages)}
@@ -1287,27 +1337,21 @@ User: ${userName}`;
           renderChatEmpty={renderEmpty}
           isTyping={mode === "real" ? false : isTyping}
           messagesContainerStyle={styles.messagesContainer}
-          minInputToolbarHeight={60 + Math.max(insets.bottom, 0)}
-          // @ts-ignore
-          bottomOffset={Platform.OS === "android" ? 0 : insets.bottom}
-          // @ts-ignore
-          isKeyboardInternallyHandled={false}
-          wrapInSafeArea={false}
-          listViewProps={{
+          minInputToolbarHeight={65 + Math.max(insets.bottom, 0)}
+          listProps={{
             keyboardShouldPersistTaps: "handled",
             showsVerticalScrollIndicator: false,
           }}
           textInputProps={{
             style: styles.textInput,
             placeholderTextColor: colors.gray,
+            multiline: false,
+            numberOfLines: 1,
             placeholder:
-              language === "urdu"
-                ? "سوال پوچھیں یا رپورٹ اپ لوڈ کریں..."
-                : "Ask a question or upload report...",
+              language === "urdu" ? "سوال پوچھیں ." : "Ask a question ",
           }}
         />
-      </KeyboardAvoidingView>
-
+      </SafeAreaView>
       {/* Message Options Modal for Delete */}
       <Modal
         visible={showMessageOptions}
@@ -1357,7 +1401,6 @@ User: ${userName}`;
           </View>
         </TouchableOpacity>
       </Modal>
-
       {/* Upload Options Modal */}
       <Modal
         visible={showUploadOptions}
@@ -1428,7 +1471,7 @@ User: ${userName}`;
           </View>
         </TouchableOpacity>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -1469,13 +1512,16 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: Fonts.regular,
     fontSize: 14,
-    lineHeight: 20,
-    minHeight: 40,
-    paddingTop: Platform.OS === "ios" ? 10 : 8,
-    paddingBottom: Platform.OS === "ios" ? 10 : 8,
+    // lineHeight: 10,
+    // minHeight: 20,
+    // paddingTop: Platform.OS === "ios" ? 10 : 8,
+    // paddingBottom: Platform.OS === "ios" ? 10 : 8,
     paddingHorizontal: 10,
     textAlignVertical: "center",
     backgroundColor: "transparent",
+    // multiline: false,
+    // numberOfLines: 1,
+    // flex: 1,
   },
 
   attachButton: {

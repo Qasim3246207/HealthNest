@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system/legacy";
 /**
  * HuggingFace Inference API Service
  *
@@ -591,7 +592,7 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
         method: "POST",
         headers: {
           Authorization: `Bearer ${HF_API_KEY}`,
-          "Content-Type": "audio/wav", // Adjust based on recording format
+          "Content-Type": "audio/m4a", // Adjust based on recording format
         },
         body: blob,
       },
@@ -600,7 +601,13 @@ export const transcribeAudioHF = async (audioUri: string): Promise<string> => {
     if (!inferenceResponse.ok) {
       const err = await inferenceResponse.text();
       console.error("[HF] Whisper Error:", inferenceResponse.status, err);
-      return "";
+      try {
+        const errorJson = JSON.parse(err);
+        if (errorJson.error && errorJson.error.includes("loading")) {
+          return "Error: The AI voice model is currently loading. Please try again in a few seconds.";
+        }
+      } catch (e) {}
+      return "Error: Could not transcribe audio. " + err.substring(0, 50);
     }
 
     const data = await inferenceResponse.json();
@@ -623,40 +630,16 @@ export const analyzeImageHF = async (
   if (!HF_API_KEY) return "API Key not configured";
 
   try {
-    console.log("[HF] Analyzing image...");
+    console.log("[HF] Analyzing image...", imageUri);
 
-    // Convert image to base64
-    let blob: Blob;
-    try {
-      const response = await fetch(imageUri);
-      blob = await response.blob();
-    } catch (e) {
-      blob = await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.onload = function () {
-          resolve(xhr.response);
-        };
-        xhr.onerror = function () {
-          reject(new TypeError("Network request failed"));
-        };
-        xhr.responseType = "blob";
-        xhr.open("GET", imageUri, true);
-        xhr.send(null);
-      });
-    }
-
-    const base64 = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        resolve(base64String.split(",")[1]);
-      };
-      reader.readAsDataURL(blob);
+    // Read the file directly to base64 using expo-file-system
+    const base64 = await FileSystem.readAsStringAsync(imageUri, {
+      encoding: "base64",
     });
 
     const systemPrompt =
       language === "urdu"
-        ? "Ø¢Ù¾ Ø§ÛŒÚ© ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹ ÛÛŒÚº Ø¬Ùˆ Ù…ÛŒÚˆÛŒÚ©Ù„ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ø§ÙˆØ± ØªØµØ§ÙˆÛŒØ± Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø±ØªØ§ ÛÛ’Û” IMPORTANT: You must read and analyze the image, but YOU MUST REPLY ENTIRELY IN URDU LANGUAGE. Explain the medical terms in very simple layman's language so that a normal person can easily understand it."
+        ? "آپ ایک ہیلتھ اسسٹنٹ ہیں جو میڈیکل رپورٹس اور تصاویر کا تجزیہ کرتا ہے۔ IMPORTANT: You must read and analyze the image, but YOU MUST REPLY ENTIRELY IN URDU LANGUAGE. Explain the medical terms in very simple layman's language so that a normal person can easily understand it."
         : "You are a health assistant analyzing medical reports and images. You MUST ALWAYS reply in English. Analyze the image to extract data, and explain the medical terms in very simple layman's language so that a normal person can easily understand it.";
 
     const fetchResponse = await fetch(HF_CHAT_API_URL, {
