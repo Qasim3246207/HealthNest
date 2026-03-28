@@ -16,12 +16,14 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import React, { useCallback, useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -37,7 +39,10 @@ import {
   Send,
   Time,
 } from "react-native-gifted-chat";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 // Voice imports
 import { Audio } from "expo-av";
@@ -82,7 +87,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   onSend: onSendReal,
   user: realUser,
 }) => {
+  const insets = useSafeAreaInsets();
   const [aiMessages, setAiMessages] = useState<IMessage[]>([]);
+  const [selectedMessage, setSelectedMessage] = useState<IMessage | null>(null);
+  const [showMessageOptions, setShowMessageOptions] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
@@ -285,35 +293,42 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       prev.filter(
         (m) =>
           m.text !== "🔍 Analyzing report... This may take a moment." &&
-          m.text !== "🔍 رپورٹ کا تجزیہ ہو رہا ہے... (اس میں کچھ وقت لگ سکتا ہے)" &&
+          m.text !==
+            "🔍 رپورٹ کا تجزیہ ہو رہا ہے... (اس میں کچھ وقت لگ سکتا ہے)" &&
           m.text !== "📤 Uploading report..." &&
-          m.text !== "📤 رپورٹ اپ لوڈ ہو رہی ہے..."
-      )
+          m.text !== "📤 رپورٹ اپ لوڈ ہو رہی ہے...",
+      ),
     );
   };
 
   const handleClearChat = () => {
     Alert.alert(
       language === "urdu" ? "چیٹ ڈیلیٹ کریں" : "Delete Chat",
-      language === "urdu" 
-        ? "کیا آپ واقعی تمام پیغامات ڈیلیٹ کرنا چاہتے ہیں؟" : "Are you sure you want to delete all messages?",
+      language === "urdu"
+        ? "کیا آپ واقعی تمام پیغامات ڈیلیٹ کرنا چاہتے ہیں؟"
+        : "Are you sure you want to delete all messages?",
       [
         { text: language === "urdu" ? "منسوخ" : "Cancel", style: "cancel" },
-        { 
-          text: language === "urdu" ? "ڈیلیٹ کریں" : "Delete", 
+        {
+          text: language === "urdu" ? "ڈیلیٹ کریں" : "Delete",
           style: "destructive",
           onPress: async () => {
             const userId = auth.currentUser?.uid || "guest";
             const storageKey = `@tora_chat_${userId}_${chatContext}`;
             await AsyncStorage.removeItem(storageKey);
-            
+
             // Re-initialize with the default message
             const chatUser = isAI
-              ? { _id: 2, name: language === "urdu" ? "ٹورا" : "Tora", avatar: require("@/assets/png/logo.png") }
+              ? {
+                  _id: 2,
+                  name: language === "urdu" ? "ٹورا" : "Tora",
+                  avatar: require("@/assets/png/logo.png"),
+                }
               : { _id: 2, name: personName || "Support", avatar: personAvatar };
-              
+
             const getInitialMessage = () => {
-              if (!isAI && personName) return `Hello! How can I help you with your medicine delivery?`;
+              if (!isAI && personName)
+                return `Hello! How can I help you with your medicine delivery?`;
               const greeting = language === "urdu" ? "السلام علیکم" : "Hello";
               switch (chatContext) {
                 case "nurse":
@@ -335,11 +350,35 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
               }
             };
 
-            setAiMessages([{ _id: Math.random().toString(), text: getInitialMessage(), createdAt: new Date(), user: chatUser }]);
-          }
-        }
-      ]
+            setAiMessages([
+              {
+                _id: Math.random().toString(),
+                text: getInitialMessage(),
+                createdAt: new Date(),
+                user: chatUser,
+              },
+            ]);
+          },
+        },
+      ],
     );
+  };
+
+  const handleLongPress = (context: any, message: IMessage) => {
+    if (mode === "real") return; // For now apply only to AI chat
+
+    setSelectedMessage(message);
+    setShowMessageOptions(true);
+  };
+
+  const deleteSelectedMessage = () => {
+    if (selectedMessage) {
+      setAiMessages((prevMsgs) =>
+        prevMsgs.filter((msg) => msg._id !== selectedMessage._id),
+      );
+    }
+    setShowMessageOptions(false);
+    setSelectedMessage(null);
   };
 
   // ============ VOICE RECORDING FUNCTIONS ============
@@ -555,6 +594,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       };
 
       setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
+      setIsTyping(false); // Make sure we stop typing and clear stop button
 
       // Optional: Speak the response (text-to-speech) removed to prevent auto-start
     } catch (error) {
@@ -562,6 +602,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       Alert.alert("Error", "Failed to process recording");
       setIsRecording(false);
       setRecording(null);
+      setIsTyping(false); // Also stop typing on err
     }
   };
 
@@ -750,10 +791,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
             ? "🔍 رپورٹ کا تجزیہ ہو رہا ہے... (اس میں کچھ وقت لگ سکتا ہے)"
             : "🔍 Analyzing report... This may take a moment.",
         createdAt: new Date(),
-        user: { 
-          _id: 2, 
-          name: language === "urdu" ? "ٹورا" : "Tora", 
-          avatar: require("@/assets/png/logo.png") 
+        user: {
+          _id: 2,
+          name: language === "urdu" ? "ٹورا" : "Tora",
+          avatar: require("@/assets/png/logo.png"),
         },
       };
       setAiMessages((prev) => GiftedChat.append(prev, [analyzingMsg]));
@@ -1048,26 +1089,6 @@ User: ${userName}`;
   const renderSend = (props: any) => {
     const { key, ...restProps } = props;
 
-    if (isTyping || uploading) {
-      return (
-        <View style={styles.sendRow}>
-          <TouchableOpacity
-            style={[styles.sendContainer, { justifyContent: "center", alignItems: "center", marginRight: 10 }]}
-            onPress={handleStopProcessing}
-          >
-            <LinearGradient
-              colors={["#FF4444", "#FF0000"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.sendButton}
-            >
-              <Ionicons name="stop" size={18} color={colors.white} />
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
     return (
       <View style={styles.sendRow}>
         {mode !== "real" && (
@@ -1135,26 +1156,21 @@ User: ${userName}`;
       <InputToolbar
         key={key}
         {...restProps}
-        containerStyle={styles.inputToolbar}
+        containerStyle={[
+          styles.inputToolbar,
+          { paddingBottom: Math.max(insets.bottom, 10) },
+        ]}
         primaryStyle={styles.inputPrimary}
         renderActions={
           mode === "real"
             ? undefined
             : () => (
-                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 4 }}>
-                  <TouchableOpacity
-                    onPress={handleClearChat}
-                    style={[styles.attachButton, { marginRight: 2 }]}
-                  >
-                    <Ionicons name="trash-outline" size={22} color="#FF4444" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setShowUploadOptions(true)}
-                    style={styles.attachButton}
-                  >
-                    <Ionicons name="attach" size={24} color={colors.primary} />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  onPress={() => setShowUploadOptions(true)}
+                  style={styles.attachButton}
+                >
+                  <Ionicons name="attach" size={24} color={colors.primary} />
+                </TouchableOpacity>
               )
         }
       />
@@ -1242,38 +1258,105 @@ User: ${userName}`;
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GiftedChat
-        messages={displayMessages}
-        onSend={(messages) => onSend(messages)}
-        user={
-          mode === "real" && realUser
-            ? realUser
-            : {
-                _id: 1,
-                name: userName,
-              }
-        }
-        renderBubble={renderBubble}
-        renderSend={renderSend}
-        renderInputToolbar={renderInputToolbar}
-        renderAvatar={renderAvatar}
-        renderDay={renderDay}
-        renderTime={renderTime}
-        renderCustomView={renderCustomView}
-        renderChatEmpty={renderEmpty}
-        isTyping={mode === "real" ? false : isTyping}
-        messagesContainerStyle={styles.messagesContainer}
-        minInputToolbarHeight={70}
-        textInputProps={{
-          style: styles.textInput,
-          placeholderTextColor: colors.gray,
-          placeholder:
-            language === "urdu"
-              ? "سوال پوچھیں یا رپورٹ اپ لوڈ کریں..."
-              : "Ask a question or upload report...",
-        }}
-      />
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <GiftedChat
+          messages={displayMessages}
+          onSend={(messages) => onSend(messages)}
+          onLongPressMessage={(context: any, message: any) =>
+            handleLongPress(context, message)
+          }
+          user={
+            mode === "real" && realUser
+              ? realUser
+              : {
+                  _id: 1,
+                  name: userName,
+                }
+          }
+          renderBubble={renderBubble}
+          renderSend={renderSend}
+          renderInputToolbar={renderInputToolbar}
+          renderAvatar={renderAvatar}
+          renderDay={renderDay}
+          renderTime={renderTime}
+          renderCustomView={renderCustomView}
+          renderChatEmpty={renderEmpty}
+          isTyping={mode === "real" ? false : isTyping}
+          messagesContainerStyle={styles.messagesContainer}
+          minInputToolbarHeight={60 + Math.max(insets.bottom, 0)}
+          // @ts-ignore
+          bottomOffset={Platform.OS === "android" ? 0 : insets.bottom}
+          // @ts-ignore
+          isKeyboardInternallyHandled={false}
+          wrapInSafeArea={false}
+          listViewProps={{
+            keyboardShouldPersistTaps: "handled",
+            showsVerticalScrollIndicator: false,
+          }}
+          textInputProps={{
+            style: styles.textInput,
+            placeholderTextColor: colors.gray,
+            placeholder:
+              language === "urdu"
+                ? "سوال پوچھیں یا رپورٹ اپ لوڈ کریں..."
+                : "Ask a question or upload report...",
+          }}
+        />
+      </KeyboardAvoidingView>
+
+      {/* Message Options Modal for Delete */}
+      <Modal
+        visible={showMessageOptions}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMessageOptions(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowMessageOptions(false)}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.modalDragIndicator} />
+            <Text style={styles.modalTitle}>
+              {language === "urdu" ? "پیغام کے اختیارات" : "Message Options"}
+            </Text>
+
+            <TouchableOpacity
+              style={[styles.option, { backgroundColor: "#FFE5E5" }]}
+              onPress={deleteSelectedMessage}
+            >
+              <Ionicons
+                name="trash-outline"
+                size={24}
+                color="#FF4444"
+                style={styles.optionIcon}
+              />
+              <Text
+                style={[
+                  styles.optionText,
+                  { color: "#FF4444", fontWeight: "600" },
+                ]}
+              >
+                {language === "urdu" ? "ڈیلیٹ کریں" : "Delete Message"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => setShowMessageOptions(false)}
+            >
+              <Text style={[styles.cancelText, { color: colors.primary }]}>
+                {language === "urdu" ? "منسوخ" : "Cancel"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Upload Options Modal */}
       <Modal
@@ -1362,10 +1445,10 @@ const styles = StyleSheet.create({
   },
   inputToolbar: {
     backgroundColor: colors.white,
-    borderTopWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    // paddingBottom: Platform.OS === "android" ? 14 : 10,
+    borderTopWidth: 1,
+    borderTopColor: "#E8ECF0",
+    paddingHorizontal: 10,
+    paddingTop: 8,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
@@ -1374,21 +1457,22 @@ const styles = StyleSheet.create({
   },
   inputPrimary: {
     backgroundColor: "#F5F7FA",
-    borderRadius: 26,
+    borderRadius: 25,
     borderWidth: 1,
     borderColor: "#E8ECF0",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    alignItems: "center",
+    paddingHorizontal: 6,
+    flexDirection: "row",
+    alignItems: "center", // This centers the text input vertically
     minHeight: 50,
   },
   textInput: {
     color: colors.text,
     fontFamily: Fonts.regular,
-    fontSize: 12,
+    fontSize: 14,
     lineHeight: 20,
-    height: 40,
-    paddingVertical: 0,
+    minHeight: 40,
+    paddingTop: Platform.OS === "ios" ? 10 : 8,
+    paddingBottom: Platform.OS === "ios" ? 10 : 8,
     paddingHorizontal: 10,
     textAlignVertical: "center",
     backgroundColor: "transparent",
@@ -1407,6 +1491,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginRight: 4,
+    flexShrink: 0,
   },
   sendContainer: {
     justifyContent: "center",
@@ -1536,9 +1621,22 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: "white",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalDragIndicator: {
+    width: 40,
+    height: 4,
+    backgroundColor: "#E8ECF0",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 20,
   },
   modalTitle: {
     fontSize: 18,
@@ -1550,10 +1648,10 @@ const styles = StyleSheet.create({
   option: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 15,
-    backgroundColor: "#f8f9fa",
-    borderRadius: 10,
-    marginBottom: 10,
+    padding: 16,
+    backgroundColor: "#F8F9FA",
+    borderRadius: 16,
+    marginBottom: 12,
   },
   optionIcon: {
     fontSize: 24,
