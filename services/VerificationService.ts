@@ -1,5 +1,5 @@
-import { db, storage } from "@/config/firebase";
-import * as FileSystem from "expo-file-system";
+import { db } from "@/config/firebase";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   addDoc,
   collection,
@@ -12,7 +12,6 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadString } from "firebase/storage";
 import NotificationService from "./NotificationService";
 
 // Verification Types
@@ -97,38 +96,25 @@ class VerificationService {
 
   // ==================== UPLOAD METHODS ====================
 
-  // Upload verification document
+  // Upload verification document (Directly to Firestore as Base64)
   async uploadDocument(
     userId: string,
     documentType: DocumentType,
     imageUri: string,
   ): Promise<string> {
     try {
-      // Create unique file path
-      const fileName = `${userId}/${documentType}_${Date.now()}.jpg`;
-      const storageRef = ref(storage, `verifications/${fileName}`);
-
       // Read file directly to Base64 using Expo FileSystem
       const base64Image = await FileSystem.readAsStringAsync(imageUri, {
         encoding: "base64",
       });
 
-      // Upload to Firebase Storage using Base64 string
-      await uploadString(storageRef, base64Image, "base64", {
-        contentType: "image/jpeg",
-      });
-
-      // Get download URL
-      const downloadUrl = await getDownloadURL(storageRef);
-
-      return downloadUrl;
+      // Return as Data URL to store directly in Firestore
+      return `data:image/jpeg;base64,${base64Image}`;
     } catch (error) {
-      console.error("Error uploading document:", error);
+      console.error("Error reading document to base64:", error);
       throw error;
     }
-  }
-
-  // ==================== VERIFICATION METHODS ====================
+  } // ==================== VERIFICATION METHODS ====================
 
   // Submit verification request
   async submitVerification(

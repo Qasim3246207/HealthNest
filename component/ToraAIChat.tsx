@@ -1,4 +1,4 @@
-import { auth, db, storage } from "@/config/firebase";
+import { auth, db } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
 import {
   analyzeImageHF,
@@ -10,17 +10,13 @@ import {
   validateApiKey,
 } from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import {
-  getDownloadURL,
-  ref,
-  uploadString
-} from "firebase/storage";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -93,7 +89,9 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   const [showUploadOptions, setShowUploadOptions] = useState(false);
   const [language, setLanguage] = useState<"english" | "urdu">("english");
   const [uploading, setUploading] = useState(false);
+  const cancelRequest = useRef(false);
   const [apiKeyValid, setApiKeyValid] = useState<boolean | null>(null);
+  const [isHistoryLoaded, setIsHistoryLoaded] = useState(false);
 
   // Clean up recording on unmount
   useEffect(() => {
@@ -110,9 +108,9 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
     };
   }, [recording]);
 
-        const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
+  const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
 
-      // Validate API Key on mount (only for AI mode)
+  // Validate API Key on mount (only for AI mode)
   useEffect(() => {
     if (mode !== "ai") return;
 
@@ -151,59 +149,198 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
   useEffect(() => {
     if (mode === "real") return;
 
-    // Initial greeting based on context for AI
-    const getInitialMessage = () => {
-      if (!isAI && personName) {
-        return `Hello! How can I help you with your medicine delivery?`;
+    const loadChatHistory = async () => {
+      const chatUser = isAI
+        ? {
+            _id: 2,
+            name: language === "urdu" ? "Ù¹ÙˆØ±Ø§" : "Tora",
+            avatar: require("@/assets/png/logo.png"),
+          }
+        : {
+            _id: 2,
+            name: personName || "Support",
+            avatar: personAvatar,
+          };
+
+      try {
+        const userId = auth.currentUser?.uid || "guest";
+        const storageKey = `@tora_chat_${userId}_${chatContext}`;
+        const savedHistory = await AsyncStorage.getItem(storageKey);
+
+        if (savedHistory) {
+          const parsed = JSON.parse(savedHistory);
+          const reconstituted = parsed.map((m: any) => ({
+            ...m,
+            createdAt: new Date(m.createdAt),
+          }));
+
+          if (reconstituted.length > 0) {
+            setAiMessages(reconstituted);
+            setIsHistoryLoaded(true);
+            return;
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load chat history:", error);
+        // If we hit an Android CursorWindow limit or corrupted data, wipe it so it can start fresh
+        try {
+          const userId = auth.currentUser?.uid || "guest";
+          await AsyncStorage.removeItem(`@tora_chat_${userId}_${chatContext}`);
+        } catch (e) {}
       }
+      const getInitialMessage = () => {
+        if (!isAI && personName) {
+          return `Hello! How can I help you with your medicine delivery?`;
+        }
 
-      const greeting = language === "urdu" ? "السلام علیکم" : "Hello";
-      const intro =
-        language === "urdu"
-          ? "میں آپ کی صحت کے بارے میں کس طرح مدد کر سکتا ہوں؟"
-          : "How can I help you with your health today?";
+        const greeting =
+          language === "urdu" ? "Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÛŒÚ©Ù…" : "Hello";
 
-      switch (chatContext) {
-        case "nurse":
-          return language === "urdu"
-            ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس کا تجزیہ کر سکتا ہوں، علامات بتا سکتا ہوں، اور اردو میں بھی جواب دے سکتا ہوں۔`
-            : `${greeting} ${userName}! I'm Tora, your AI health assistant. I can analyze lab reports, explain symptoms, and even respond in Urdu. How can I assist you today?`;
-        case "medicine-delivery":
-          return language === "urdu"
-            ? `${greeting} ${userName}! میں آپ کی دوا کی ڈیلیوری میں مدد کر سکتا ہوں۔`
-            : `${greeting} ${userName}! I can help track your medicine delivery and answer questions.`;
-        case "lab-report":
-          return language === "urdu"
-            ? `${greeting}! میں آپ کی لیب رپورٹ کا تجزیہ کر سکتا ہوں۔ براہ کرم رپورٹ اپ لوڈ کریں۔`
-            : `${greeting}! I can analyze your lab report. Please upload your report using the 📎 button below.`;
-        default:
-          return language === "urdu"
-            ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس پڑھ سکتا ہوں، اردو میں جواب دے سکتا ہوں، اور ڈاکٹر تجویز کر سکتا ہوں۔`
-            : `${greeting} ${userName}! I'm Tora, your AI health companion. I can read lab reports, respond in Urdu, and recommend doctors if needed.`;
+        switch (chatContext) {
+          case "nurse":
+            return language === "urdu"
+              ? `${greeting} ${userName}! Ù…ÛŒÚº Ù¹ÙˆØ±Ø§ ÛÙˆÚºØŒ Ø¢Ù¾ Ú©Ø§ AI ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹Û” Ù…ÛŒÚº Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø¹Ù„Ø§Ù…Ø§Øª Ø¨ØªØ§ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§ÙˆØ± Ø§Ø±Ø¯Ùˆ Ù…ÛŒÚº Ø¨Ú¾ÛŒ Ø¬ÙˆØ§Ø¨ Ø¯Û’ Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              : `${greeting} ${userName}! I'm Tora, your AI health assistant. I can analyze lab reports, explain symptoms, and even respond in Urdu. How can I assist you today?`;
+          case "medicine-delivery":
+            return language === "urdu"
+              ? `${greeting} ${userName}! Ù…ÛŒÚº Ø¢Ù¾ Ú©ÛŒ Ø¯ÙˆØ§ Ú©ÛŒ ÚˆÛŒÙ„ÛŒÙˆØ±ÛŒ Ù…ÛŒÚº Ù…Ø¯Ø¯ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              : `${greeting} ${userName}! I can help track your medicine delivery and answer questions.`;
+          case "lab-report":
+            return language === "urdu"
+              ? `${greeting}! Ù…ÛŒÚº Ø¢Ù¾ Ú©ÛŒ Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹ Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ” Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø±Ù¾ÙˆØ±Ù¹ Ø§Ù¾ Ù„ÙˆÚˆ Ú©Ø±ÛŒÚºÛ”`
+              : `${greeting}! I can analyze your lab report. Please upload your report using the 📎 button below.`;
+          default:
+            return language === "urdu"
+              ? `${greeting} ${userName}! Ù…ÛŒÚº Ù¹ÙˆØ±Ø§ ÛÙˆÚºØŒ Ø¢Ù¾ Ú©Ø§ AI ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹Û” Ù…ÛŒÚº Ù„ÛŒØ¨ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ù¾Ú‘Ú¾ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§Ø±Ø¯Ùˆ Ù…ÛŒÚº Ø¬ÙˆØ§Ø¨ Ø¯Û’ Ø³Ú©ØªØ§ ÛÙˆÚºØŒ Ø§ÙˆØ± ÚˆØ§Ú©Ù¹Ø± ØªØ¬ÙˆÛŒØ² Ú©Ø± Ø³Ú©ØªØ§ ÛÙˆÚºÛ”`
+              : `${greeting} ${userName}! I'm Tora, your AI health companion. I can read lab reports, respond in Urdu, and recommend doctors if needed.`;
+        }
+      };
+
+      setAiMessages([
+        {
+          _id: 1,
+          text: getInitialMessage(),
+          createdAt: new Date(),
+          user: chatUser,
+        },
+      ]);
+      setIsHistoryLoaded(true);
+    };
+
+    loadChatHistory();
+  }, [chatContext, userName, isAI, personName, personAvatar, mode]); // removed language dependencies
+
+  useEffect(() => {
+    if (mode === "real" || !isHistoryLoaded) return;
+
+    const saveChatHistory = async () => {
+      try {
+        const userId = auth.currentUser?.uid || "guest";
+        const storageKey = `@tora_chat_${userId}_${chatContext}`;
+
+        const messagesToSave = aiMessages
+          .filter(
+            (m) =>
+              !m._id.toString().startsWith("api-warning") &&
+              m.text !== "ðŸ“¤ Uploading report..." &&
+              !m.text?.includes("Ø±Ù¾ÙˆØ±Ù¹ Ø§Ù¾ Ù„ÙˆÚˆ ÛÙˆ Ø±ÛÛŒ") &&
+              m.text !== "ðŸ” Analyzing report..." &&
+              !m.text?.includes("Ø±Ù¾ÙˆØ±Ù¹ Ú©Ø§ ØªØ¬Ø²ÛŒÛ ÛÙˆ Ø±ÛØ§"),
+          )
+          .map((m) => {
+            // Strip large base64 strings to prevent Android CursorWindow crashes
+            if (
+              m.image &&
+              typeof m.image === "string" &&
+              m.image.startsWith("data:image")
+            ) {
+              return {
+                ...m,
+                image: undefined,
+                text: m.text
+                  ? `${m.text}\n\n[Image Attached]`
+                  : "[Image Attached]",
+              };
+            }
+            return m;
+          });
+
+        await AsyncStorage.setItem(storageKey, JSON.stringify(messagesToSave));
+      } catch (error) {
+        console.error("Failed to save chat history:", error);
       }
     };
 
-    const chatUser = isAI
-      ? {
-          _id: 2,
-          name: language === "urdu" ? "ٹورا" : "Tora",
-          avatar: require("@/assets/png/logo.png"),
-        }
-      : {
-          _id: 2,
-          name: personName || "Support",
-          avatar: personAvatar,
-        };
+    saveChatHistory();
+  }, [aiMessages, isHistoryLoaded, mode, chatContext]);
 
-    setAiMessages([
-      {
-        _id: 1,
-        text: getInitialMessage(),
-        createdAt: new Date(),
-        user: chatUser,
-      },
-    ]);
-  }, [chatContext, userName, isAI, personName, personAvatar, mode, language]);
+  // ============ CHAT CONTROLS ============
+
+  const handleStopProcessing = () => {
+    cancelRequest.current = true;
+    setIsTyping(false);
+    setUploading(false);
+
+    setAiMessages((prev) =>
+      prev.filter(
+        (m) =>
+          m.text !== "🔍 Analyzing report... This may take a moment." &&
+          m.text !== "🔍 رپورٹ کا تجزیہ ہو رہا ہے... (اس میں کچھ وقت لگ سکتا ہے)" &&
+          m.text !== "📤 Uploading report..." &&
+          m.text !== "📤 رپورٹ اپ لوڈ ہو رہی ہے..."
+      )
+    );
+  };
+
+  const handleClearChat = () => {
+    Alert.alert(
+      language === "urdu" ? "چیٹ ڈیلیٹ کریں" : "Delete Chat",
+      language === "urdu" 
+        ? "کیا آپ واقعی تمام پیغامات ڈیلیٹ کرنا چاہتے ہیں؟" : "Are you sure you want to delete all messages?",
+      [
+        { text: language === "urdu" ? "منسوخ" : "Cancel", style: "cancel" },
+        { 
+          text: language === "urdu" ? "ڈیلیٹ کریں" : "Delete", 
+          style: "destructive",
+          onPress: async () => {
+            const userId = auth.currentUser?.uid || "guest";
+            const storageKey = `@tora_chat_${userId}_${chatContext}`;
+            await AsyncStorage.removeItem(storageKey);
+            
+            // Re-initialize with the default message
+            const chatUser = isAI
+              ? { _id: 2, name: language === "urdu" ? "ٹورا" : "Tora", avatar: require("@/assets/png/logo.png") }
+              : { _id: 2, name: personName || "Support", avatar: personAvatar };
+              
+            const getInitialMessage = () => {
+              if (!isAI && personName) return `Hello! How can I help you with your medicine delivery?`;
+              const greeting = language === "urdu" ? "السلام علیکم" : "Hello";
+              switch (chatContext) {
+                case "nurse":
+                  return language === "urdu"
+                    ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس کا تجزیہ کر سکتا ہوں، علامات بتا سکتا ہوں، اور اردو میں بھی جواب دے سکتا ہوں۔`
+                    : `${greeting} ${userName}! I'm Tora, your AI health assistant. I can analyze lab reports, explain symptoms, and even respond in Urdu. How can I assist you today?`;
+                case "medicine-delivery":
+                  return language === "urdu"
+                    ? `${greeting} ${userName}! میں آپ کی دوا کی ڈیلیوری میں مدد کر سکتا ہوں۔`
+                    : `${greeting} ${userName}! I can help track your medicine delivery and answer questions.`;
+                case "lab-report":
+                  return language === "urdu"
+                    ? `${greeting}! میں آپ کی لیب رپورٹ کا تجزیہ کر سکتا ہوں۔ براہ کرم رپورٹ اپ لوڈ کریں۔`
+                    : `${greeting}! I can analyze your lab report. Please upload your report using the 📎 button below.`;
+                default:
+                  return language === "urdu"
+                    ? `${greeting} ${userName}! میں ٹورا ہوں، آپ کا AI ہیلتھ اسسٹنٹ۔ میں لیب رپورٹس پڑھ سکتا ہوں، اردو میں جواب دے سکتا ہوں، اور ڈاکٹر تجویز کر سکتا ہوں۔`
+                    : `${greeting} ${userName}! I'm Tora, your AI health companion. I can read lab reports, respond in Urdu, and recommend doctors if needed.`;
+              }
+            };
+
+            setAiMessages([{ _id: Math.random().toString(), text: getInitialMessage(), createdAt: new Date(), user: chatUser }]);
+          }
+        }
+      ]
+    );
+  };
 
   // ============ VOICE RECORDING FUNCTIONS ============
 
@@ -331,6 +468,43 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         transcribedText.includes("urdu") ||
         userName.toLowerCase().includes("urdu");
 
+      // Reject mismatching voice languages
+      // 1. If English mode but we detect Urdu characters or common Urdu romanized patterns in the Whisper output
+      // 2. Or Whisper transcribed it in English but the mode is Urdu (less strict, but handles pure english input)
+      // Whisper can sometimes translate speech automatically, so we'll check if it output Urdu script while in English mode.
+      let validationError = null;
+      if (language === "english" && transcribedText.match(/[\u0600-\u06FF]/)) {
+        validationError =
+          "Please use English language for voice input when English mode is selected.";
+      } else if (
+        language === "urdu" &&
+        !transcribedText.match(/[\u0600-\u06FF]/) &&
+        transcribedText.match(/[a-zA-Z]/)
+      ) {
+        validationError =
+          "براہ مہربانی جب اردو موڈ منتخب ہو تو وائس کے لیے اردو زبان استعمال کریں۔";
+      }
+
+      if (validationError) {
+        // Replace processing message with the error
+        setAiMessages((prev) =>
+          prev.map((msg) =>
+            msg._id === processingMsg._id
+              ? {
+                  ...msg,
+                  text: validationError,
+                  user: {
+                    _id: 2,
+                    name: language === "urdu" ? "ٹورا" : "Tora",
+                    avatar: require("@/assets/png/logo.png"),
+                  },
+                }
+              : msg,
+          ),
+        );
+        return;
+      }
+
       // Replace processing message with transcribed text
       setAiMessages((prev) =>
         prev.map((msg) =>
@@ -345,13 +519,13 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       );
 
       // Generate AI Response
+      cancelRequest.current = false;
       setIsTyping(true);
 
       const systemContext =
         language === "urdu"
-          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
-          : `You are Tora, HealthNest's AI Assistant. User said:
-"${transcribedText}"`;
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ صارف نے کہا: "${transcribedText}"`
+          : `You are Tora, HealthNest's AI Assistant. User said:\n  "${transcribedText}"`;
 
       const responseText = await generateHFResponse(
         transcribedText,
@@ -359,11 +533,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         language,
       );
 
+      if (cancelRequest.current) return;
+
       let finalResponseText = responseText;
       if (isUrduRequired && language !== "urdu") {
         finalResponseText =
           (await translateToUrduHF(responseText)) || responseText;
       }
+
+      if (cancelRequest.current) return;
 
       const aiResponse: IMessage = {
         _id: Math.random().toString(),
@@ -379,7 +557,6 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       setAiMessages((prev) => GiftedChat.append(prev, [aiResponse]));
 
       // Optional: Speak the response (text-to-speech) removed to prevent auto-start
-
     } catch (error) {
       console.error("Failed to stop recording", error);
       Alert.alert("Error", "Failed to process recording");
@@ -388,30 +565,30 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
     }
   };
 
-    // Text-to-Speech Function
-    const toggleSpeech = async (messageId: string, text: string) => {
-      const isSpeaking = await Speech.isSpeakingAsync();
+  // Text-to-Speech Function
+  const toggleSpeech = async (messageId: string, text: string) => {
+    const isSpeaking = await Speech.isSpeakingAsync();
 
-      if (isSpeaking && isPlayingId === messageId) {
+    if (isSpeaking && isPlayingId === messageId) {
+      Speech.stop();
+      setIsPlayingId(null);
+    } else {
+      if (isSpeaking) {
         Speech.stop();
-        setIsPlayingId(null);
-      } else {
-        if (isSpeaking) {
-          Speech.stop();
-        }
-        setIsPlayingId(messageId);
-        Speech.speak(text, {
-          language: language === "urdu" ? "ur-PK" : "en-US",
-          pitch: 1,
-          rate: 0.9,
-          onDone: () => setIsPlayingId(null),
-          onError: (error) => {
-            console.error("Speech error:", error);
-            setIsPlayingId(null);
-          },
-        });
       }
-    };  // ============ LAB REPORT FUNCTIONS ============
+      setIsPlayingId(messageId);
+      Speech.speak(text, {
+        language: language === "urdu" ? "ur-PK" : "en-US",
+        pitch: 1,
+        rate: 0.9,
+        onDone: () => setIsPlayingId(null),
+        onError: (error) => {
+          console.error("Speech error:", error);
+          setIsPlayingId(null);
+        },
+      });
+    }
+  }; // ============ LAB REPORT FUNCTIONS ============
 
   // Analyze lab report with Hugging Face
   const analyzeLabReport = async (reportText: string) => {
@@ -434,19 +611,28 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       const user = auth.currentUser;
       if (!user) return;
 
+      // Clean data to prevent Firebase "invalid nested entity" errors (e.g. from undefined fields)
+      const cleanReportData = JSON.parse(JSON.stringify(reportData));
+
+      // Remove massive base64 string before saving to Firestore to prevent exceeding the 1MB document limit
+      if (
+        cleanReportData.reportUrl &&
+        cleanReportData.reportUrl.startsWith("data:")
+      ) {
+        cleanReportData.reportUrl = "stored_locally_in_chat_only";
+      }
+
       await addDoc(collection(db, "medicalRecords"), {
         userId: user.uid,
         type: "lab_report_analysis",
-        reportData: reportData,
+        reportData: cleanReportData,
         language: language,
         createdAt: serverTimestamp(),
       });
     } catch (error) {
       console.error("Error saving report:", error);
     }
-  };
-
-  // Handle image/document upload
+  }; // Handle image/document upload
   const handleFileUpload = async (type: "camera" | "gallery" | "document") => {
     setShowUploadOptions(false);
     setUploading(true);
@@ -531,19 +717,17 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         return;
       }
 
-      const storageRef = ref(storage, `lab-reports/${user.uid}/${fileName}`);
-
       // Read file directly to Base64 using Expo FileSystem
       const base64Data = await FileSystem.readAsStringAsync(fileUri, {
         encoding: "base64",
       });
 
-      await uploadString(storageRef, base64Data, "base64", {
-        contentType: fileType.startsWith("image")
-          ? "image/jpeg"
-          : "application/pdf",
-      });
-      const downloadUrl = await getDownloadURL(storageRef); // Update message with upload complete
+      const contentType = fileType.startsWith("image")
+        ? "image/jpeg"
+        : "application/pdf";
+      const downloadUrl = `data:${contentType};base64,${base64Data}`;
+
+      // Update message with upload complete
       setAiMessages((prev) => prev.filter((m) => m._id !== processingMsg._id));
 
       // Add user image message so they can see what they uploaded
@@ -557,14 +741,20 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       setAiMessages((prev) => GiftedChat.append(prev, [userImageMsg]));
 
       // Show analyzing message
+      cancelRequest.current = false;
+      setIsTyping(true);
       const analyzingMsg: IMessage = {
         _id: Math.random().toString(),
         text:
           language === "urdu"
-            ? "🔍 رپورٹ کا تجزیہ ہو رہا ہے..."
-            : "🔍 Analyzing report...",
+            ? "🔍 رپورٹ کا تجزیہ ہو رہا ہے... (اس میں کچھ وقت لگ سکتا ہے)"
+            : "🔍 Analyzing report... This may take a moment.",
         createdAt: new Date(),
-        user: { _id: 1, name: userName },
+        user: { 
+          _id: 2, 
+          name: language === "urdu" ? "ٹورا" : "Tora", 
+          avatar: require("@/assets/png/logo.png") 
+        },
       };
       setAiMessages((prev) => GiftedChat.append(prev, [analyzingMsg]));
 
@@ -575,7 +765,10 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         language,
       );
 
+      if (cancelRequest.current) return;
+
       // Remove analyzing message
+      setIsTyping(false);
       setAiMessages((prev) => prev.filter((m) => m._id !== analyzingMsg._id));
 
       // Check if doctor needed
@@ -594,11 +787,15 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         finalResponse += "\n\n" + doctorRec;
       }
 
+      if (cancelRequest.current) return;
+
       // Add Urdu version if English
       if (language === "english" && !finalResponse.includes("اردو")) {
         const urduVersion = await translateToUrdu(finalResponse);
         finalResponse += "\n\n**اردو میں**\n" + urduVersion;
       }
+
+      if (cancelRequest.current) return;
 
       // Save to history
       await saveReportToHistory({
@@ -643,6 +840,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       console.error("Upload error:", error);
       Alert.alert("Error", "Failed to process report");
     } finally {
+      setIsTyping(false);
       setUploading(false);
     }
   };
@@ -663,6 +861,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       );
 
       // AI Response Logic
+      cancelRequest.current = false;
       setIsTyping(true);
 
       const userMessage = newMessages[0].text;
@@ -680,7 +879,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       // Construct System Context with Urdu support
       let systemContext =
         language === "urdu"
-          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ آپ کا کام:
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ آپ کا کام:
 - لیب رپورٹس کا تجزیہ کرنا
 - سادہ اردو میں جواب دینا
 - اگر کوئی چیز خطرناک ہو تو ڈاکٹر سے ملنے کا مشورہ دینا
@@ -698,6 +897,8 @@ User: ${userName}`;
       // Call Hugging Face API
       generateHFResponse(userMessage, systemContext, language)
         .then(async (responseText: string) => {
+          if (cancelRequest.current) return;
+
           let finalResponse = responseText;
 
           // Add Urdu translation if requested
@@ -708,6 +909,8 @@ User: ${userName}`;
             const urduVersion = await translateToUrdu(responseText);
             finalResponse += "\n\n**اردو میں**\n" + urduVersion;
           }
+
+          if (cancelRequest.current) return;
 
           const responseUser = {
             _id: 2,
@@ -727,7 +930,7 @@ User: ${userName}`;
           );
 
           // Speak the response (removed auto play)
-          
+
           setIsTyping(false);
         })
         .catch((err: unknown) => {
@@ -844,6 +1047,27 @@ User: ${userName}`;
 
   const renderSend = (props: any) => {
     const { key, ...restProps } = props;
+
+    if (isTyping || uploading) {
+      return (
+        <View style={styles.sendRow}>
+          <TouchableOpacity
+            style={[styles.sendContainer, { justifyContent: "center", alignItems: "center", marginRight: 10 }]}
+            onPress={handleStopProcessing}
+          >
+            <LinearGradient
+              colors={["#FF4444", "#FF0000"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.sendButton}
+            >
+              <Ionicons name="stop" size={18} color={colors.white} />
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
     return (
       <View style={styles.sendRow}>
         {mode !== "real" && (
@@ -917,12 +1141,20 @@ User: ${userName}`;
           mode === "real"
             ? undefined
             : () => (
-                <TouchableOpacity
-                  onPress={() => setShowUploadOptions(true)}
-                  style={styles.attachButton}
-                >
-                  <Ionicons name="attach" size={24} color={colors.primary} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 4 }}>
+                  <TouchableOpacity
+                    onPress={handleClearChat}
+                    style={[styles.attachButton, { marginRight: 2 }]}
+                  >
+                    <Ionicons name="trash-outline" size={22} color="#FF4444" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setShowUploadOptions(true)}
+                    style={styles.attachButton}
+                  >
+                    <Ionicons name="attach" size={24} color={colors.primary} />
+                  </TouchableOpacity>
+                </View>
               )
         }
       />
@@ -961,13 +1193,22 @@ User: ${userName}`;
       const isCurrentlyPlaying = isPlayingId === props.currentMessage._id;
       return (
         <TouchableOpacity
-          style={{ paddingHorizontal: 10, paddingBottom: 5, alignSelf: "flex-start" }}
-          onPress={() => toggleSpeech(props.currentMessage._id as string, props.currentMessage.text)}
+          style={{
+            paddingHorizontal: 10,
+            paddingBottom: 5,
+            alignSelf: "flex-start",
+          }}
+          onPress={() =>
+            toggleSpeech(
+              props.currentMessage._id as string,
+              props.currentMessage.text,
+            )
+          }
         >
-          <Ionicons 
-            name={isCurrentlyPlaying ? "volume-mute" : "volume-high"} 
-            size={20} 
-            color={colors.primary} 
+          <Ionicons
+            name={isCurrentlyPlaying ? "volume-mute" : "volume-high"}
+            size={20}
+            color={colors.primary}
           />
         </TouchableOpacity>
       );

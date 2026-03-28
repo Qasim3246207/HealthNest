@@ -31,7 +31,7 @@ const MODELS = {
   // For voice transcription
   whisper: "openai/whisper-large-v3-turbo",
   // For image/vision analysis
-  vision: "meta-llama/Llama-3.2-11B-Vision-Instruct",
+  vision: "Qwen/Qwen2.5-VL-72B-Instruct",
 };
 
 interface ChatMessage {
@@ -656,8 +656,8 @@ export const analyzeImageHF = async (
 
     const systemPrompt =
       language === "urdu"
-        ? "آپ ایک ہیلتھ اسسٹنٹ ہیں جو میڈیکل رپورٹس اور تصاویر کا تجزیہ کرتا ہے۔ سادہ اردو میں جواب دیں۔"
-        : "You are a health assistant analyzing medical reports and images. Provide a concise analysis.";
+        ? "Ø¢Ù¾ Ø§ÛŒÚ© ÛÛŒÙ„ØªÚ¾ Ø§Ø³Ø³Ù¹Ù†Ù¹ ÛÛŒÚº Ø¬Ùˆ Ù…ÛŒÚˆÛŒÚ©Ù„ Ø±Ù¾ÙˆØ±Ù¹Ø³ Ø§ÙˆØ± ØªØµØ§ÙˆÛŒØ± Ú©Ø§ ØªØ¬Ø²ÛŒÛ Ú©Ø±ØªØ§ ÛÛ’Û” IMPORTANT: You must read and analyze the image, but YOU MUST REPLY ENTIRELY IN URDU LANGUAGE. Explain the medical terms in very simple layman's language so that a normal person can easily understand it."
+        : "You are a health assistant analyzing medical reports and images. You MUST ALWAYS reply in English. Analyze the image to extract data, and explain the medical terms in very simple layman's language so that a normal person can easily understand it.";
 
     const fetchResponse = await fetch(HF_CHAT_API_URL, {
       method: "POST",
