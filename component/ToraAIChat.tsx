@@ -1,13 +1,14 @@
 import { auth, db } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
 import {
-  analyzeImageHF,
-  analyzeLabReportHF,
-  generateHFResponse,
-  recommendDoctorHF,
-  transcribeAudioHF,
-  translateToUrduHF,
-  validateApiKey,
+    analyzeImageHF,
+    analyzeLabReportHF,
+    convertToUrduScript,
+    generateHFResponse,
+    recommendDoctorHF,
+    transcribeAudioHF,
+    translateToUrduHF,
+    validateApiKey,
 } from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -18,28 +19,33 @@ import { LinearGradient } from "expo-linear-gradient";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    Image,
+    LogBox,
+    Modal,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
+
+// Ignore keep awake harmless warnings often triggered by expo-av recording
+LogBox.ignoreLogs(["Unable to activate keep awake"]);
+
 import * as Animatable from "react-native-animatable";
 import {
-  Bubble,
-  Day,
-  GiftedChat,
-  IMessage,
-  InputToolbar,
-  Send,
-  Time,
+    Bubble,
+    Day,
+    GiftedChat,
+    IMessage,
+    InputToolbar,
+    Send,
+    Time,
 } from "react-native-gifted-chat";
 import {
-  SafeAreaView,
-  useSafeAreaInsets,
+    SafeAreaView,
+    useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
 // Voice imports
@@ -581,7 +587,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
         );
 
         try {
-          const urduPrompt = await translateToUrduHF(transcribedText);
+          const urduPrompt = await convertToUrduScript(transcribedText);
           if (urduPrompt && !urduPrompt.startsWith("Error")) {
             displayedText = urduPrompt;
           }
