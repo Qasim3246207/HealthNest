@@ -3,7 +3,6 @@ import { colors, Fonts } from "@/constant/theme";
 import {
     analyzeImageHF,
     analyzeLabReportHF,
-    convertToUrduScript,
     generateHFResponse,
     recommendDoctorHF,
     transcribeAudioHF,
@@ -30,9 +29,6 @@ import {
     View,
 } from "react-native";
 
-// Ignore keep awake harmless warnings often triggered by expo-av recording
-LogBox.ignoreLogs(["Unable to activate keep awake"]);
-
 import * as Animatable from "react-native-animatable";
 import {
     Bubble,
@@ -51,6 +47,9 @@ import {
 // Voice imports
 import { Audio } from "expo-av";
 import * as Speech from "expo-speech";
+
+// Ignore keep awake harmless warnings often triggered by expo-av recording
+LogBox.ignoreLogs(["Unable to activate keep awake"]);
 
 interface ToraAIChatProps {
   chatContext?:
@@ -565,38 +564,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
       let displayedText = transcribedText;
 
-      // Always display in Urdu script if the current UI language is set to 'urdu'
-      // Or if it was detected as Urdu context but transcribed in Devnagari/English.
-      const shouldTranslateToUrdu =
-        (language === "urdu" && !hasUrdu) ||
-        (detectedLanguage === "urdu" &&
-          (hasDevanagari || hasEnglish) &&
-          !hasUrdu);
-
-      if (shouldTranslateToUrdu) {
-        setAiMessages((prev) =>
-          prev.map((msg) =>
-            msg._id === processingMsg._id
-              ? {
-                  ...msg,
-                  text: "ترجمہ ہو رہا ہے...", // translating prompt...
-                  user: { _id: 1, name: userName },
-                }
-              : msg,
-          ),
-        );
-
-        try {
-          const urduPrompt = await convertToUrduScript(transcribedText);
-          if (urduPrompt && !urduPrompt.startsWith("Error")) {
-            displayedText = urduPrompt;
-          }
-        } catch (e) {
-          console.error("Failed to translate user prompt to Urdu script", e);
-        }
-      }
-
-      // Replace processing message with transcribed text (translated to Urdu script if needed)
+      // Replace processing message with transcribed text
       setAiMessages((prev) =>
         prev.map((msg) =>
           msg._id === processingMsg._id
@@ -615,8 +583,8 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
 
       const systemContext =
         detectedLanguage === "urdu"
-          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ صارف نے کہا: "${displayedText}"\n\nآپ کو صرف اور صرف اردو زبان (Urdu script / Arabic letters) میں جواب دینا ہے۔ رومن اردو یا ہندی کا استعمال بالکل نہ کریں۔`
-          : `You are Tora, HealthNest's AI Assistant. User said:\n  "${displayedText}"\n\nYou MUST reply in English.`;
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔ آپ کا کام صرف اور صرف صحت، طب، بیماریوں اور لیب رپورٹ کا تجزیہ کرنا ہے۔\nحکم: اگر صارف صحت کے علاوہ کوئی بات کرے، تو فوراً معذرت کریں اور بتائیں کہ آپ صرف ہیلتھ اسسٹنٹ ہیں۔\nحکم: اردو موڈ میں صارف انگریزی استعمال کرے تو اسے اردو میں بات کرنے کا کہیں۔\n\nصارف نے کہا: "${displayedText}"\nآپ کو صرف اور صرف اردو زبان (Urdu script) میں جواب دینا ہے۔ رومن اردو بالکل نہ لکھیں۔`
+          : `You are Tora, HealthNest's AI Assistant. Your role is STRICTLY limited to health, medical advice, and lab report analysis.\nRULE: If the user asks about anything unrelated to health (e.g. coding, math, general chat), politely decline and state you are only for medical assistance.\nRULE: The user is in English mode. If they speak another language, ask them to use English.\n\nUser said:\n"${displayedText}"\n\nYou MUST reply in English.`;
 
       const responseText = await generateHFResponse(
         displayedText,
@@ -961,33 +929,23 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       cancelRequest.current = false;
       setIsTyping(true);
 
-      const userMessage = newMessages[0].text;
-
-      // Check if message is about lab reports or language change
-      if (
-        userMessage.toLowerCase().includes("urdu") ||
-        userMessage.includes("اردو")
-      ) {
-        setLanguage("urdu");
-      } else if (userMessage.toLowerCase().includes("english")) {
-        setLanguage("english");
-      }
-
-      // Construct System Context with Urdu support
+      const userMessage = newMessages[0].text;// Construct System Context with Urdu support
       let systemContext =
         language === "urdu"
-          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI\nاسسٹنٹ۔ آپ کا کام:
-- لیب رپورٹس کا تجزیہ کرنا
-- سادہ اردو میں جواب دینا
-- اگر کوئی چیز خطرناک ہو تو ڈاکٹر سے ملنے کا مشورہ دینا
-- ہمیشہ کہیں کہ آپ AI ہیں، ڈاکٹر نہیں
+          ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔
+آپ کا کام:
+- صرف اور صرف صحت، طب اور بیماریوں سے متعلق بات کرنا۔
+- اگر کوئی غیر متعلقہ سوال ہو (جیسے کھیل، کوڈنگ)، تو معذرت کر کے بتائیں کہ آپ صرف ہیلتھ اسسٹنٹ ہیں۔
+- اگر کوئی انگریزی یا کسی دوسری زبان میں سوال پوچھے، تو اسے کہیں کہ براہ کرم اردو میں بات کریں۔
+- صرف اور صرف اردو زبان (Urdu script) میں جواب دیں۔ رومن اردو بالکل استعمال نہ کریں۔
 
 صارف: ${userName}`
-          : `You are Tora, HealthNest's AI Assistant. Your role:
-- Analyze lab reports
-- Give simple explanations
-- Recommend doctors for serious conditions
-- Always say you're AI, not a doctor
+          : `You are Tora, HealthNest's AI Assistant.
+Your role:
+- Strictly answer ONLY health, medical, and wellness-related questions.
+- If the user asks non-health questions, refuse politely and state you are a medical assistant only.
+- If the user asks in a language other than English, ask them to use English.
+- Always reply in English.
 
 User: ${userName}`;
 
@@ -1149,17 +1107,7 @@ User: ${userName}`;
       <View style={styles.sendRow}>
         {mode !== "real" && (
           <>
-            {/* Language Toggle Button */}
-            <TouchableOpacity
-              onPress={() =>
-                setLanguage((lang) => (lang === "english" ? "urdu" : "english"))
-              }
-              style={styles.languageButton}
-            >
-              <Text style={styles.languageText}>
-                {language === "english" ? "اردو" : "EN"}
-              </Text>
-            </TouchableOpacity>
+            
 
             {/* Voice Recording Button */}
             <TouchableOpacity
