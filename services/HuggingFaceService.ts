@@ -30,7 +30,7 @@ const MODELS = {
   // For translation
   translation: "Helsinki-NLP/opus-mt-en-ur",
   // For voice transcription
-  whisper: "openai/whisper-large-v3-turbo",
+  whisper: "openai/whisper-large-v3",
   // For image/vision analysis
   vision: "Qwen/Qwen2.5-VL-72B-Instruct",
 };
@@ -683,5 +683,42 @@ export const analyzeImageHF = async (
     return language === "urdu"
       ? "خرابی پیش آگئی۔"
       : "An error occurred during analysis.";
+  }
+};
+
+/**
+ * Convert Roman Urdu or Hindi/Devanagari text strictly to Urdu script using chat model
+ */
+export const convertToUrduScript = async (text: string): Promise<string> => {
+  try {
+    const response = await fetch(HF_CHAT_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${HF_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODELS.chat,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a linguistic expert. The user will provide text that is likely Roman Urdu, Hindi (Devanagari), or English. Convert/translate it into strictly pure Urdu script (Arabic letters). Output ONLY the final Urdu text. Do not add any explanations or quotes.",
+          },
+          { role: "user", content: text },
+        ],
+        max_tokens: 500,
+        temperature: 0.2, // Low temperature for factual translation
+      }),
+    });
+
+    if (!response.ok) {
+      return text;
+    }
+
+    const data: ChatCompletionResponse = await response.json();
+    return data.choices?.[0]?.message?.content?.trim() || text;
+  } catch {
+    return text; // return original if fail
   }
 };
