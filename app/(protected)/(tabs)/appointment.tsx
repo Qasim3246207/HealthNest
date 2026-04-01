@@ -2,6 +2,7 @@ import { SearchIcon } from "@/assets/svg";
 import AppointmentCard from "@/component/AppointmentCard";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import NotificationIconWithBadge from "@/component/NotificationIconWithBadge";
 import StatCard from "@/component/StatCard";
@@ -118,12 +119,7 @@ const AppointmentScreen = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading appointments...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="calendar" message="Loading appointments..." />;
   }
 
   return (

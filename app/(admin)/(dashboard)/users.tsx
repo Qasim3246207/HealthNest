@@ -1,5 +1,6 @@
 import AdminTable, { TableColumn } from "@/component/admin/AdminTable";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import { db } from "@/config/firebase";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext, User } from "@/hooks/useFirebaseAuth";
@@ -235,21 +236,7 @@ const UsersManagement = () => {
   ];
 
   if (isLoading) {
-    return (
-      <View style={styles.mainContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#1E293B" />
-        <LinearGradient
-          colors={['#1E293B', '#334155', '#475569']}
-          style={styles.headerGradient}
-        >
-          <Text style={styles.headerTitle}>Users Management</Text>
-        </LinearGradient>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#1E293B" />
-          <Text style={styles.loadingText}>Loading users...</Text>
-        </View>
-      </View>
-    );
+    return <LoadingScreen icon="people" message="Loading users..." color="#1E293B" />;
   }
 
   return (

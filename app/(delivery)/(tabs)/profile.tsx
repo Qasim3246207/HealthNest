@@ -4,6 +4,7 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { firebaseMessages } from "@/constant/messages";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { DeliveryInfo, useAuthContext } from "@/hooks/useFirebaseAuth";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -52,7 +53,7 @@ const DeliveryProfile = () => {
       `${firstName} ${lastName}`.trim() ||
       user?.email?.split("@")[0] ||
       "Delivery Person";
-    const profileImage = additionalInfo?.profileImage || null;
+    const profileImage = normalizeImageUrl(additionalInfo?.profileImage || null);
     const email = user?.email || "delivery@healthnest.com";
     const vehicleType = additionalInfo?.vehicleType || null;
     const vehicleNumber = additionalInfo?.vehicleNumber || null;

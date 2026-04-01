@@ -1,4 +1,5 @@
 import ChatListComponent from '@/component/ChatListComponent';
+import LoadingScreen from '@/component/LoadingScreen';
 import { colors, Fonts } from '@/constant/theme';
 import { useAuthContext } from '@/hooks/useFirebaseAuth';
 import ChatService, { Conversation } from '@/services/ChatService';
@@ -94,14 +95,7 @@ const DeliveryChats = () => {
   };
 
   if (loading) {
-    return (
-      <SafeAreaView edges={['bottom']} style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading conversations...</Text>
-        </View>
-      </SafeAreaView>
-    );
+    return <LoadingScreen icon="chatbubbles" message="Loading conversations..." />;
   }
 
   return (

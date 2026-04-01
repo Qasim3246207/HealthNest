@@ -1,4 +1,5 @@
 import AdminStatCard from "@/component/admin/AdminStatCard";
+import LoadingScreen from "@/component/LoadingScreen";
 import PremiumActionCard from "@/component/PremiumActionCard";
 import SectionHeader from "@/component/SectionHeader";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -115,12 +116,7 @@ const AdminDashboard = () => {
   ];
 
   if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, styles.loadingContainer]} edges={["top"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading dashboard...</Text>
-      </SafeAreaView>
-    );
+    return <LoadingScreen icon="speedometer" message="Loading admin dashboard..." />;
   }
 
   return (

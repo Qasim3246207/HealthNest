@@ -12,6 +12,7 @@ import {
 } from "@/hooks/useFirebaseAuth";
 import AppointmentService from "@/services/AppointmentService";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -141,7 +142,9 @@ const RequestMedicine = () => {
             return {
               id: index + 1,
               name: fullName,
-              avatar: info.profileImage || "https://via.placeholder.com/100",
+              avatar:
+                normalizeImageUrl(info.profileImage) ||
+                "https://via.placeholder.com/100",
               rating,
               totalDeliveries,
               isAvailable,

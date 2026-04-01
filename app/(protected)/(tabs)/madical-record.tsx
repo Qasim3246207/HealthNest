@@ -1,6 +1,7 @@
 import { SearchIcon } from "@/assets/svg";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import MedicalRecordCard from "@/component/MedicalRecordCard";
 import StatCard from "@/component/StatCard";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -117,12 +118,7 @@ const MedicalRecordScreen = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading medical records...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="folder-open" message="Loading medical records..." />;
   }
 
   return (

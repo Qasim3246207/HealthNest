@@ -1,5 +1,6 @@
 import AdminTable, { TableColumn } from "@/component/admin/AdminTable";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
@@ -272,14 +273,7 @@ const ComplaintsManagement = () => {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.mainContainer, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ marginTop: 16, fontFamily: Fonts.medium, color: colors.gray }}>
-          Loading complaints...
-        </Text>
-      </View>
-    );
+    return <LoadingScreen icon="chatbox-ellipses" message="Loading complaints..." />;
   }
 
   return (

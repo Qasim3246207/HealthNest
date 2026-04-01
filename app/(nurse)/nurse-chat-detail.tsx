@@ -1,4 +1,5 @@
 import ToraAIChat from '@/component/ToraAIChat';
+import LoadingScreen from '@/component/LoadingScreen';
 import { colors, Fonts } from '@/constant/theme';
 import { useAuthContext } from '@/hooks/useFirebaseAuth';
 import NurseChatService from '@/services/NurseChatService';
@@ -127,12 +128,7 @@ const NurseChatDetail = () => {
   }, [conversationId, user?.uid, patientId, user?.firstname, user?.additionalInfo]);
 
   if (loading) {
-    return (
-      <View style={[styles.container, styles.loadingContainer]}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <LoadingScreen icon="chatbubble" message="Loading patient chat..." />;
   }
 
   return (

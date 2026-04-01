@@ -1,4 +1,5 @@
 import ToraAIChat from '@/component/ToraAIChat';
+import LoadingScreen from '@/component/LoadingScreen';
 import { colors, Fonts } from '@/constant/theme';
 import { useAuthContext } from '@/hooks/useFirebaseAuth';
 import ChatService from '@/services/ChatService';
@@ -117,12 +118,7 @@ const DeliveryChatDetail = () => {
   }, [conversationId, user?.uid, deliveryId]);
 
   if (loading) {
-    return (
-      <View style={[styles.container, styles.loadingContainer]}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <LoadingScreen icon="chatbubble-ellipses" message="Loading delivery chat..." />;
   }
 
   return (

@@ -1,4 +1,5 @@
 import ChatListComponent from '@/component/ChatListComponent';
+import LoadingScreen from '@/component/LoadingScreen';
 import { colors } from '@/constant/theme';
 import { useAuthContext } from '@/hooks/useFirebaseAuth';
 import NurseChatService, { NurseConversation } from '@/services/NurseChatService';
@@ -91,13 +92,7 @@ const NurseChats = () => {
   };
 
   if (loading) {
-    return (
-      <SafeAreaView edges={['bottom']} style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </SafeAreaView>
-    );
+    return <LoadingScreen icon="people" message="Loading nurse chats..." />;
   }
 
   return (

@@ -1,6 +1,7 @@
 import { SearchIcon } from "@/assets/svg";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
@@ -219,9 +220,7 @@ const Reports = () => {
 
         {/* Reports List */}
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={LAB_THEME_COLOR} />
-          </View>
+          <LoadingScreen icon="document-text" message="Loading reports..." color={LAB_THEME_COLOR} />
         ) : (
           <ScrollView
             contentContainerStyle={styles.scrollContent}

@@ -8,6 +8,7 @@ import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import AppointmentService from "@/services/AppointmentService";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -99,7 +100,7 @@ const DeliveryProfile = () => {
   const delivery = {
     id: (params.id as string) || "",
     name: (params.name as string) || "Delivery Person",
-    avatar: (params.avatar as string) || "",
+    avatar: normalizeImageUrl((params.avatar as string) || ""),
     totalDeliveries: parseInt(params.totalDeliveries as string) || 0,
     isAvailable: params.isAvailable === "true",
     deliveryTime: (params.deliveryTime as string) || "30 mins",

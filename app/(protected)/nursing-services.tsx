@@ -2,6 +2,7 @@ import { SearchIcon } from "@/assets/svg";
 import BookAppointmentModal from "@/component/BookAppointmentModal";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import NurseCard from "@/component/NurseCard";
 import StatCard from "@/component/StatCard";
@@ -385,18 +386,7 @@ const NursingServices = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.mainContainer}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <LinearGradient
-          colors={[colors.primary, "#00D68F"]}
-          style={styles.loadingGradient}
-        >
-          <ActivityIndicator size="large" color={colors.white} />
-          <Text style={styles.loadingText}>Loading nurses...</Text>
-        </LinearGradient>
-      </View>
-    );
+    return <LoadingScreen icon="medkit" message="Loading nurses..." />;
   }
 
   return (

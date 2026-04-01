@@ -1,4 +1,5 @@
 import { ToastProvider } from "@/component/Toast/ToastProvider";
+import LoadingScreen from "@/component/LoadingScreen";
 import { AuthProvider, useAuthContext } from "@/hooks/useFirebaseAuth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
@@ -9,7 +10,7 @@ import {
   useSegments,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 const PENDING_USER_KEY = "@healthnest_pending_user";
@@ -297,11 +298,7 @@ function InnerLayout() {
     hasPendingUser === null ||
     pendingUserType === null
   ) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#009963" />
-      </View>
-    );
+    return <LoadingScreen icon="heart" message="Preparing HealthNest..." color="#009963" />;
   }
 
   // Render all screen groups - navigation logic handles access

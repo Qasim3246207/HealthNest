@@ -1,4 +1,5 @@
 import AppointmentCard from "@/component/AppointmentCard";
+import LoadingScreen from "@/component/LoadingScreen";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -141,12 +142,7 @@ const NurseAppointments = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading appointments...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="medkit" message="Loading appointments..." />;
   }
 
   return (

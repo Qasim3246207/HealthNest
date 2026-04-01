@@ -1,4 +1,5 @@
 import { colors, Fonts, sizes } from "@/constant/theme";
+import LoadingScreen from "@/component/LoadingScreen";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import FeedbackComplaintService, { Complaint, ComplaintStatus } from "@/services/FeedbackComplaintService";
 import { Ionicons } from "@expo/vector-icons";
@@ -69,12 +70,7 @@ const MyComplaintsScreen = () => {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.mainContainer, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading complaints...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="document-text" message="Loading complaints..." />;
   }
 
   return (

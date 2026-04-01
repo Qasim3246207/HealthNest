@@ -87,14 +87,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     // borderRadius: 100,
     // backgroundColor: colors.primary,
-    // overflow: "hidden",
+    overflow: "hidden",
     // paddingHorizontal: 20,
   },
   contentContainer: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    // minHeight: 12,
+    minHeight: 12,
     },
     buttonText: {
     fontFamily:Fonts.semiBold,
@@ -107,10 +107,9 @@ const styles = StyleSheet.create({
   },
   disableButtonStyle: {
     backgroundColor: "#A6D8C1",
-    // borderRadius: 100,
   },
   disabledOverlay: {
     backgroundColor: "#A6D8C1",
-    borderRadius: 100,
+    // borderRadius: 100,
   },
 });

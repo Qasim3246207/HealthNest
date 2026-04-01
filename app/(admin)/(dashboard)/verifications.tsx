@@ -1,4 +1,5 @@
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
@@ -231,12 +232,7 @@ const VerificationsManagement = () => {
   };
 
   if (loading && bnplLoading) {
-    return (
-      <View style={[styles.mainContainer, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading verifications...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="shield-checkmark" message="Loading verifications..." />;
   }
 
   // Current stats based on active tab
@@ -426,9 +422,7 @@ const VerificationsManagement = () => {
             showsVerticalScrollIndicator={false}
           >
             {bnplLoading ? (
-              <View style={styles.emptyState}>
-                <ActivityIndicator size="large" color={colors.primary} />
-              </View>
+              <LoadingScreen icon="card" message="Loading BNPL applications..." />
             ) : bnplApplications.length === 0 ? (
               <View style={styles.emptyState}>
                 <Ionicons name="card-outline" size={48} color={colors.gray} />

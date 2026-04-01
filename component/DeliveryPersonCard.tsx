@@ -1,4 +1,5 @@
 import { colors, Fonts } from "@/constant/theme";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
@@ -37,6 +38,7 @@ const DeliveryPersonCard: React.FC<DeliveryPersonCardProps> = ({
 }) => {
   // Chat is only enabled if user has an active/accepted appointment with this delivery person
   const canChat = hasActiveAppointment;
+  const avatarUri = normalizeImageUrl(avatar);
   return (
     <View style={styles.card}>
       <LinearGradient
@@ -48,8 +50,8 @@ const DeliveryPersonCard: React.FC<DeliveryPersonCardProps> = ({
         {/* Header Section */}
         <View style={styles.header}>
           <View style={styles.imageContainer}>
-            {avatar ? (
-              <Image source={{ uri: avatar }} style={styles.image} />
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.image} />
             ) : (
               <View style={[styles.image, styles.imagePlaceholder]}>
                 <Ionicons name="person" size={28} color={colors.gray} />

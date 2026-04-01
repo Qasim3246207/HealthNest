@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as AuthSession from "expo-auth-session";
+import * as FileSystem from "expo-file-system";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -646,6 +647,18 @@ export const AuthProvider = ({ children }: any) => {
   // ---------------------------------------------------
   // Save additional info (role-specific) and mark profile completed
   // ---------------------------------------------------
+  const convertLocalUriToDataUrl = async (uri: string): Promise<string | null> => {
+    try {
+      if (uri.startsWith("data:image")) return uri;
+      const file = new FileSystem.File(uri);
+      const base64 = await file.base64();
+      return `data:image/jpeg;base64,${base64}`;
+    } catch (error) {
+      console.warn("Failed to convert local image to base64:", error);
+      return null;
+    }
+  };
+
   const saveAdditionalInfo = async (info: AdditionalInfo): Promise<void> => {
     try {
       if (!auth.currentUser) throw new Error("Not authenticated");
@@ -657,8 +670,8 @@ export const AuthProvider = ({ children }: any) => {
         updatedProfileImage &&
         (updatedProfileImage.startsWith("file://") ||
           updatedProfileImage.startsWith("content://") ||
-          updatedProfileImage.startsWith("data:") ||
-          !updatedProfileImage.startsWith("http"))
+          (updatedProfileImage.startsWith("data:") && !updatedProfileImage.startsWith("data:image")) ||
+          (!updatedProfileImage.startsWith("http") && !updatedProfileImage.startsWith("data:image")))
       ) {
         try {
           const blob: any = await new Promise((resolve, reject) => {
@@ -671,12 +684,21 @@ export const AuthProvider = ({ children }: any) => {
           });
           const fileName = `profiles/${uid}_${Date.now()}.jpg`;
           const imageRef = ref(storage, fileName);
-          await uploadBytes(imageRef, blob);
+          await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
           updatedProfileImage = await getDownloadURL(imageRef);
           (info as any).profileImage = updatedProfileImage;
         } catch (uploadError) {
           console.error("Error uploading profile image:", uploadError);
-          // Proceed to save remaining info even if image upload fails
+          if (
+            updatedProfileImage.startsWith("file://") ||
+            updatedProfileImage.startsWith("content://")
+          ) {
+            const fallbackImage = await convertLocalUriToDataUrl(updatedProfileImage);
+            if (fallbackImage) {
+              updatedProfileImage = fallbackImage;
+              (info as any).profileImage = fallbackImage;
+            }
+          }
         }
       }
 
@@ -686,8 +708,8 @@ export const AuthProvider = ({ children }: any) => {
         updatedCertification &&
         (updatedCertification.startsWith("file://") ||
           updatedCertification.startsWith("content://") ||
-          updatedCertification.startsWith("data:") ||
-          !updatedCertification.startsWith("http"))
+          (updatedCertification.startsWith("data:") && !updatedCertification.startsWith("data:image")) ||
+          (!updatedCertification.startsWith("http") && !updatedCertification.startsWith("data:image")))
       ) {
         try {
           const blob: any = await new Promise((resolve, reject) => {
@@ -700,12 +722,23 @@ export const AuthProvider = ({ children }: any) => {
           });
           const fileName = `certifications/${uid}_${Date.now()}.jpg`;
           const imageRef = ref(storage, fileName);
-          await uploadBytes(imageRef, blob);
+          await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
           updatedCertification = await getDownloadURL(imageRef);
           (info as any).certification = updatedCertification;
         } catch (uploadError) {
           console.error("Error uploading certification image:", uploadError);
-          // Proceed to save remaining info even if image upload fails
+          if (
+            updatedCertification.startsWith("file://") ||
+            updatedCertification.startsWith("content://")
+          ) {
+            const fallbackCertification = await convertLocalUriToDataUrl(
+              updatedCertification,
+            );
+            if (fallbackCertification) {
+              updatedCertification = fallbackCertification;
+              (info as any).certification = fallbackCertification;
+            }
+          }
         }
       }
 
@@ -1086,3 +1119,4 @@ export const useFirebaseAuth = () => {
 
 // Alias for compatibility with existing imports
 export const useAuthContext = useFirebaseAuth;
+

@@ -4,6 +4,7 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { firebaseMessages } from "@/constant/messages";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { NurseInfo, useAuthContext } from "@/hooks/useFirebaseAuth";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -44,7 +45,7 @@ const NurseProfile = () => {
     const firstName = user?.firstname || "";
     const lastName = user?.lastname || "";
     const fullName = `${firstName} ${lastName}`.trim() || user?.email?.split("@")[0] || "Nurse";
-    const profileImage = additionalInfo?.profileImage || null;
+    const profileImage = normalizeImageUrl(additionalInfo?.profileImage || null);
     const email = user?.email || "nurse@healthnest.com";
     const specialization = additionalInfo?.specialization || null;
     const experience = additionalInfo?.experience || null;
