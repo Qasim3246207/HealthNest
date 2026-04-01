@@ -6,16 +6,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import React, { useState } from "react";
 import {
-    ActivityIndicator,
-    Dimensions,
-    Modal,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Dimensions,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 const { width } = Dimensions.get("window");
@@ -431,6 +431,8 @@ const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
                       />
                     </View>
                     <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
                       style={[
                         styles.serviceTypeLabel,
                         serviceType === service.label && {
@@ -588,7 +590,7 @@ const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
                 <View style={styles.priceDivider} />
                 <View style={styles.priceRow}>
                   <Text style={styles.totalLabel}>Estimated Total</Text>
-                  <Text style={styles.totalValue}>
+                  <Text style={styles.totalLabel}>
                     {calculateEstimatedPrice() || "Contact for pricing"}
                   </Text>
                 </View>
@@ -931,11 +933,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semiBold,
     color: colors.success,
   },
-  totalValue: {
-    fontSize: 18,
-    fontFamily: Fonts.bold,
-    color: colors.success,
-  },
+  // totalValue: {
+  //   fontSize: 16,
+  //   fontFamily: Fonts.semiBold,
+  //   color: colors.success,
+  // },
   bookButton: {
     borderRadius: 16,
     overflow: "hidden",
