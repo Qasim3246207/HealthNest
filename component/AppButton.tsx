@@ -1,4 +1,4 @@
-import { colors } from "@/constant/theme";
+import { colors, Fonts } from "@/constant/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import {
@@ -82,29 +82,35 @@ export default AppButton;
 const styles = StyleSheet.create({
   buttonStyle: {
     paddingVertical: 14,
-    borderRadius: 14,
+    paddingHorizontal: 20,
+    borderRadius: 100,
     backgroundColor: colors.primary,
-    overflow: "hidden",
+    // borderRadius: 100,
+    // backgroundColor: colors.primary,
+    // overflow: "hidden",
+    // paddingHorizontal: 20,
   },
   contentContainer: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    minHeight: 24,
-  },
-  buttonText: {
-    fontFamily: "Poppins-SemiBold",
-    fontSize: 16,
-  },
-  buttonTextStyle: {
+    // minHeight: 12,
+    },
+    buttonText: {
+    fontFamily:Fonts.semiBold,
+    fontSize: 13,
+    },
+    buttonTextStyle: {
     color: colors.white,
     textAlign: "center",
+    // textAlignVertical: "center",
   },
   disableButtonStyle: {
     backgroundColor: "#A6D8C1",
+    // borderRadius: 100,
   },
   disabledOverlay: {
     backgroundColor: "#A6D8C1",
-    opacity: 0.95,
+    borderRadius: 100,
   },
 });

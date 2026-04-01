@@ -28,12 +28,24 @@ const NurseProfile = () => {
   const toast = useToast();
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
+  const [hasAcceptedAppointment, setHasAcceptedAppointment] = useState(false);
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
   useEffect(() => {
+    const checkAppointment = async () => {
+      if (user && nurse.id) {
+        const hasAccepted = await AppointmentService.checkAcceptedAppointment(
+          user.uid,
+          nurse.id,
+        );
+        setHasAcceptedAppointment(hasAccepted);
+      }
+    };
+    checkAppointment();
+
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -385,17 +397,16 @@ const NurseProfile = () => {
           </Animated.View>
         </ScrollView>
 
-        {/* Bottom Action Bar */}
-        <View style={styles.bottomBar}>
-          <TouchableOpacity
-            style={styles.chatIconButton}
-            onPress={handleChatPress}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="chatbubbles" size={24} color={colors.primary} />
-          </TouchableOpacity>
-
-          <AppButton
+          {/* Bottom Action Bar */}
+          <View style={styles.bottomBar}>
+            <TouchableOpacity
+              style={[styles.chatIconButton, !hasAcceptedAppointment && styles.disabledChatIconButton]}
+              onPress={handleChatPress}
+              activeOpacity={0.7}
+              disabled={!hasAcceptedAppointment}
+            >
+              <Ionicons name="chatbubbles" size={24} color={hasAcceptedAppointment ? colors.primary : colors.gray} />
+            </TouchableOpacity>          <AppButton
             title={`Book Now • ${nurse.hourlyRate}/hr`}
             onPress={handleBookNow}
             containerStyle={styles.bookButton}
@@ -764,6 +775,11 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
+  },
+  disabledChatIconButton: {
+    borderColor: colors.borderGray,
+    backgroundColor: colors.lightGray,
+    opacity: 0.6,
   },
   bookButton: {
     flex: 1,

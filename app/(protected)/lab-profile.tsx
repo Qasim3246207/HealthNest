@@ -1,5 +1,6 @@
 import AppButton from "@/component/AppButton";
 import FeaturesGrid, { FeatureItem } from "@/component/FeaturesGrid";
+import LoadingScreen from "@/component/LoadingScreen";
 import ProviderReviews from "@/component/ProviderReviews";
 import StatsRow, { StatItem } from "@/component/StatsRow";
 import { colors, Fonts, sizes } from "@/constant/theme";

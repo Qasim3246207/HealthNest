@@ -2,6 +2,7 @@ import DeliveryFilterButtons from "@/component/DeliveryFilterButtons";
 import DeliveryPersonCard, {
     DeliveryPerson,
 } from "@/component/DeliveryPersonCard";
+import LoadingScreen from "@/component/LoadingScreen";
 import { appStyles, colors, Fonts, sizes } from "@/constant/theme";
 import {
     DeliveryInfo,
@@ -195,18 +196,37 @@ const RequestMedicine = () => {
   };
 
   const handleViewProfile = (person: DeliveryPerson & { uid?: string }) => {
+    const navParams: any = {
+      id: person.uid || person.id.toString(),
+      name: person.name,
+      avatar: person.avatar,
+      rating: person.rating.toString(),
+      totalDeliveries: person.totalDeliveries.toString(),
+      isAvailable: person.isAvailable.toString(),
+      deliveryTime: person.deliveryTime,
+      distance: person.distance,
+      openBooking: "false",
+    };
+
+    if (isHomeSampling && params.labName) {
+      navParams.isHomeSamplingBooking = "true";
+      navParams.labName = params.labName;
+      navParams.selectedServices = params.selectedServices;
+      navParams.patientName = params.patientName;
+      navParams.patientEmail = params.patientEmail;
+      navParams.patientPhone = params.patientPhone;
+      navParams.patientAge = params.patientAge;
+      navParams.patientAddress = params.patientAddress;
+      navParams.patientCity = params.patientCity;
+      navParams.patientZipCode = params.patientZipCode;
+      navParams.referringDoctor = params.referringDoctor;
+      navParams.notes = params.notes;
+      navParams.totalAmount = params.totalAmount;
+    }
+
     router.push({
-      pathname: "/(protected)/delivery-profile",
-      params: {
-        id: person.uid || person.id.toString(),
-        name: person.name,
-        avatar: person.avatar,
-        rating: person.rating.toString(),
-        totalDeliveries: person.totalDeliveries.toString(),
-        isAvailable: person.isAvailable.toString(),
-        deliveryTime: person.deliveryTime,
-        distance: person.distance,
-      },
+      pathname: isHomeSampling ? "/(protected)/sample-collector-profile" : "/(protected)/delivery-profile",
+      params: navParams,
     });
   };
 
@@ -241,27 +261,19 @@ const RequestMedicine = () => {
       navParams.totalAmount = params.totalAmount;
     }
 
-    router.push({
-      pathname: "/(protected)/delivery-profile",
-      params: navParams,
-    });
-  };
+      router.push({
+        pathname: isHomeSampling ? "/(protected)/sample-collector-profile" : "/(protected)/delivery-profile",
+        params: navParams,
+      });
+    };
 
-  if (loading) {
+    if (loading) {
+      return (
+        <LoadingScreen message={isHomeSampling ? "Loading sample collectors..." : "Loading delivery persons..."} />
+      );
+    }
+
     return (
-      <View style={[styles.mainContainer, styles.loadingContainer]}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>
-          {isHomeSampling
-            ? "Loading sample collectors..."
-            : "Loading delivery persons..."}
-        </Text>
-      </View>
-    );
-  }
-
-  return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 

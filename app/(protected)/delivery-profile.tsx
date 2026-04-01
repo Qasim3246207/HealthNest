@@ -44,6 +44,7 @@ const DeliveryProfile = () => {
     ratingDistribution: Record<number, number>;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasAcceptedAppointment, setHasAcceptedAppointment] = useState(false);
 
   // Load dynamic ratings
   const loadRatingStats = useCallback(async () => {
@@ -54,12 +55,21 @@ const DeliveryProfile = () => {
         params.id as string,
       );
       setRatingStats(stats);
+      
+      // Check if user has accepted appointment with this provider
+      if (user && params.id) {
+        const hasAccepted = await AppointmentService.checkAcceptedAppointmentForDelivery(
+          user.uid,
+          params.id as string
+        );
+        setHasAcceptedAppointment(hasAccepted);
+      }
     } catch (error) {
-      console.error("Error loading delivery rating:", error);
+      console.error("Error loading delivery rating or appointment status:", error);
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [params.id, user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,7 +109,7 @@ const DeliveryProfile = () => {
   };
 
   // Check if this is a home sampling booking with lab test data
-  const isHomeSamplingBooking = params.isHomeSamplingBooking === "true";
+  const isHomeSamplingBooking = false; // Isolated to delivery only
   const labBookingData = isHomeSamplingBooking
     ? {
         labName: (params.labName as string) || "",
@@ -592,8 +602,8 @@ const DeliveryProfile = () => {
             <AppButton
               title={"Start Chat"}
               onPress={handleChat}
-              containerStyle={styles.chatButton}
-              disabled={!delivery.isAvailable}
+              containerStyle={[styles.chatButton, !hasAcceptedAppointment && styles.disabledChatButton]}
+              disabled={!hasAcceptedAppointment}
             />
 
             <AppButton
@@ -602,8 +612,8 @@ const DeliveryProfile = () => {
                   ? "Requesting..."
                   : delivery.isAvailable
                     ? isHomeSamplingBooking
-                      ? "Request Sample Collection"
-                      : "Request Delivery"
+                      ? "Booking"
+                      : "Request"
                     : "Currently Unavailable"
               }
               onPress={handleBookNow}
@@ -835,6 +845,9 @@ const styles = StyleSheet.create({
   },
   chatButton: {
     flex: 1,
+  },
+  disabledChatButton: {
+    backgroundColor: '#E0E0E0',
   },
   bookButton: {
     flex: 1,

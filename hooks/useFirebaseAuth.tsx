@@ -26,12 +26,13 @@ import {
     where,
 } from "firebase/firestore";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { auth, db, storage } from "@/config/firebase";
+import { firebaseMessages } from "@/constant/messages";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 WebBrowser.maybeCompleteAuthSession();
 
 import { useToast } from "@/component/Toast/ToastProvider";
-import { auth, db } from "@/config/firebase";
-import { firebaseMessages } from "@/constant/messages";
 
 // -------------------------------
 // User Type
@@ -649,6 +650,65 @@ export const AuthProvider = ({ children }: any) => {
     try {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
+      
+      // Upload profile image if it is a local file URI
+      let updatedProfileImage = (info as any).profileImage;
+      if (
+        updatedProfileImage &&
+        (updatedProfileImage.startsWith("file://") ||
+          updatedProfileImage.startsWith("content://") ||
+          updatedProfileImage.startsWith("data:") ||
+          !updatedProfileImage.startsWith("http"))
+      ) {
+        try {
+          const blob: any = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.onload = function() { resolve(xhr.response); };
+            xhr.onerror = function() { reject(new TypeError("Network request failed")); };
+            xhr.responseType = "blob";
+            xhr.open("GET", updatedProfileImage, true);
+            xhr.send(null);
+          });
+          const fileName = `profiles/${uid}_${Date.now()}.jpg`;
+          const imageRef = ref(storage, fileName);
+          await uploadBytes(imageRef, blob);
+          updatedProfileImage = await getDownloadURL(imageRef);
+          (info as any).profileImage = updatedProfileImage;
+        } catch (uploadError) {
+          console.error("Error uploading profile image:", uploadError);
+          // Proceed to save remaining info even if image upload fails
+        }
+      }
+
+      // Upload certification image if it is a local file URI
+      let updatedCertification = (info as any).certification;
+      if (
+        updatedCertification &&
+        (updatedCertification.startsWith("file://") ||
+          updatedCertification.startsWith("content://") ||
+          updatedCertification.startsWith("data:") ||
+          !updatedCertification.startsWith("http"))
+      ) {
+        try {
+          const blob: any = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.onload = function() { resolve(xhr.response); };
+            xhr.onerror = function() { reject(new TypeError("Network request failed")); };
+            xhr.responseType = "blob";
+            xhr.open("GET", updatedCertification, true);
+            xhr.send(null);
+          });
+          const fileName = `certifications/${uid}_${Date.now()}.jpg`;
+          const imageRef = ref(storage, fileName);
+          await uploadBytes(imageRef, blob);
+          updatedCertification = await getDownloadURL(imageRef);
+          (info as any).certification = updatedCertification;
+        } catch (uploadError) {
+          console.error("Error uploading certification image:", uploadError);
+          // Proceed to save remaining info even if image upload fails
+        }
+      }
+
       const userDocRef = doc(db, "users", uid);
       await setDoc(
         userDocRef,

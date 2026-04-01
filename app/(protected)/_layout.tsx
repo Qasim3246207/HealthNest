@@ -21,6 +21,7 @@ const _layout = () => {
       <Stack.Screen name="notifications" options={{ headerShown: false }} />
       <Stack.Screen name="request-medicine" options={{ headerShown: false }} />
       <Stack.Screen name="delivery-profile" options={{ headerShown: false }} />
+      <Stack.Screen name="sample-collector-profile" options={{ headerShown: false }} />
       <Stack.Screen name="nursing-services" options={{ headerShown: false }} />
       <Stack.Screen name="nurse-profile" options={{ headerShown: false }} />
       <Stack.Screen name="complain" options={{ headerShown: false }} />
