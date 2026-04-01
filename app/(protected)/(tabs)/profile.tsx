@@ -221,6 +221,18 @@ const Profile = () => {
               <ProfileOptions
                 leftIcon={
                   <Ionicons
+                    name="trash-outline"
+                    size={22}
+                    color={colors.danger}
+                  />
+                }
+                title="Delete Account"
+                description="Permanently remove your account"
+                onPress={() => router.push("/(protected)/delete-account")}
+              />
+              <ProfileOptions
+                leftIcon={
+                  <Ionicons
                     name="shield-checkmark-outline"
                     size={22}
                     color={colors.primary}

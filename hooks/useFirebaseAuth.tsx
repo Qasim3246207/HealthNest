@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
     createUserWithEmailAndPassword,
+  deleteUser,
     EmailAuthProvider,
     updatePassword as firebaseUpdatePassword,
     GoogleAuthProvider,
@@ -144,6 +145,7 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<any>;
 
   logout: () => Promise<void>;
+  deleteCurrentAccount: () => Promise<void>;
 
   resetPassword: (email: string) => Promise<void>;
 
@@ -561,6 +563,62 @@ export const AuthProvider = ({ children }: any) => {
     setUser(null);
   };
 
+  const deleteCurrentAccount = async () => {
+    if (!auth.currentUser) {
+      throw new Error("Not authenticated");
+    }
+
+    const firebaseUser = auth.currentUser;
+    const uid = firebaseUser.uid;
+
+    let phoneDigits = "";
+    try {
+      const userSnap = await getDoc(doc(db, "users", uid));
+      if (userSnap.exists()) {
+        const profilePhone = (userSnap.data()?.phoneNumber || "").toString();
+        phoneDigits = profilePhone.replace(/\D+/g, "");
+      }
+    } catch (error) {
+      console.warn("Failed to read user profile before account deletion:", error);
+    }
+
+    const deleteTasks: Promise<any>[] = [
+      deleteDoc(doc(db, "users", uid)).catch((error) => {
+        console.warn("Failed to delete users doc:", error);
+      }),
+      deleteDoc(doc(db, "pendingUsers", uid)).catch((error) => {
+        console.warn("Failed to delete pendingUsers doc:", error);
+      }),
+    ];
+
+    if (phoneDigits) {
+      deleteTasks.push(
+        deleteDoc(doc(db, "publicPhoneIndex", phoneDigits)).catch((error) => {
+          console.warn("Failed to delete publicPhoneIndex doc:", error);
+        }),
+      );
+    }
+
+    await Promise.all(deleteTasks);
+
+    await AsyncStorage.multiRemove([
+      PENDING_USER_KEY,
+      OTP_KEY,
+      VERIFICATION_COMPLETE_KEY,
+    ]);
+
+    try {
+      await deleteUser(firebaseUser);
+    } catch (error: any) {
+      if (error?.code === "auth/requires-recent-login") {
+        throw new Error("For security, please log in again and try deleting your account.");
+      }
+      throw error;
+    }
+
+    setUser(null);
+  };
+
   // ---------------------------------------------------
   // PASSWORD RESET (email based)
   // ---------------------------------------------------
@@ -840,6 +898,7 @@ export const AuthProvider = ({ children }: any) => {
         login,
         loginWithGoogle,
         logout,
+        deleteCurrentAccount,
         resetPassword,
         getUserProfile,
         getAllUsers,

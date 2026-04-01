@@ -70,6 +70,13 @@ const UsersManagement = () => {
   const fetchUsers = useCallback(async () => {
     try {
       const firestoreUsers = await getAllUsers();
+      const activeUsers = firestoreUsers.filter((u: any) => {
+        const isDeleted =
+          u?.isDeleted === true ||
+          Boolean(u?.deletedAt) ||
+          Boolean(u?.deleted);
+        return !isDeleted;
+      });
       console.log('[Admin] getAllUsers ->', firestoreUsers && firestoreUsers.length ? `${firestoreUsers.length} users` : 'no users', firestoreUsers);
       // also include pendingUsers (not yet verified) so admin can manage them
       let pendingUsers: any[] = [];
@@ -80,7 +87,19 @@ const UsersManagement = () => {
       } catch (e) {
         console.warn("Failed to fetch pendingUsers:", e);
       }
-      const displayUsers: DisplayUser[] = firestoreUsers.map((u: User) => {
+      const existingUserIds = new Set(activeUsers.map((u: User) => u.uid));
+      const filteredPendingUsers = pendingUsers.filter((p: any) => {
+        const pendingId = p?.uid || p?.id;
+        const isDeleted =
+          p?.isDeleted === true ||
+          Boolean(p?.deletedAt) ||
+          Boolean(p?.deleted);
+        const isAlreadyVerifiedUser = pendingId && existingUserIds.has(pendingId);
+        const isVerifiedPending = p?.verified === true;
+        return !isDeleted && !isAlreadyVerifiedUser && !isVerifiedPending;
+      });
+
+      const displayUsers: DisplayUser[] = activeUsers.map((u: User) => {
         // Get location from additionalInfo
         let location = "";
         if (u.additionalInfo) {
@@ -101,14 +120,14 @@ const UsersManagement = () => {
       });
 
       // append pending users (mark as pending in registeredDate)
-      if (pendingUsers.length) {
-        const pendingDisplay = pendingUsers.map((p) => {
+      if (filteredPendingUsers.length) {
+        const pendingDisplay = filteredPendingUsers.map((p) => {
           const name = `${p.firstname || ""} ${p.lastname || ""}`.trim() || "Unknown";
           const location = (p.city || p.address) || "-";
           const role = mapRoleToType(p.role || "user");
           const created = p.createdAt ? (typeof p.createdAt === 'number' ? new Date(p.createdAt).toISOString() : p.createdAt) : "Pending";
           return {
-            id: p.uid,
+            id: p.uid || p.id || `${p.email || "pending"}-${p.phoneNumber || ""}`,
             name: `${name} (Pending)`,
             email: p.email || "",
             phone: p.phoneNumber || "",
