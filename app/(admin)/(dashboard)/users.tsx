@@ -1,11 +1,10 @@
 import AdminTable, { TableColumn } from "@/component/admin/AdminTable";
 import FormInput from "@/component/FormInput";
-import { db } from "@/config/firebase";
+import LoadingScreen from "@/component/LoadingScreen";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext, User } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { collection, getDocs } from "firebase/firestore";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -69,17 +68,16 @@ const UsersManagement = () => {
   const fetchUsers = useCallback(async () => {
     try {
       const firestoreUsers = await getAllUsers();
+      const activeUsers = firestoreUsers.filter((u: any) => {
+        const isDeleted =
+          u?.isDeleted === true ||
+          Boolean(u?.deletedAt) ||
+          Boolean(u?.deleted);
+        return !isDeleted;
+      });
       console.log('[Admin] getAllUsers ->', firestoreUsers && firestoreUsers.length ? `${firestoreUsers.length} users` : 'no users', firestoreUsers);
-      // also include pendingUsers (not yet verified) so admin can manage them
-      let pendingUsers: any[] = [];
-      try {
-        const pendingSnap = await getDocs(collection(db, "pendingUsers"));
-        pendingUsers = pendingSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
-        console.log('[Admin] pendingUsers ->', pendingUsers && pendingUsers.length ? `${pendingUsers.length} pending` : 'no pending', pendingUsers);
-      } catch (e) {
-        console.warn("Failed to fetch pendingUsers:", e);
-      }
-      const displayUsers: DisplayUser[] = firestoreUsers.map((u: User) => {
+
+      const displayUsers: DisplayUser[] = activeUsers.map((u: User) => {
         // Get location from additionalInfo
         let location = "";
         if (u.additionalInfo) {
@@ -99,26 +97,6 @@ const UsersManagement = () => {
         };
       });
 
-      // append pending users (mark as pending in registeredDate)
-      if (pendingUsers.length) {
-        const pendingDisplay = pendingUsers.map((p) => {
-          const name = `${p.firstname || ""} ${p.lastname || ""}`.trim() || "Unknown";
-          const location = (p.city || p.address) || "-";
-          const role = mapRoleToType(p.role || "user");
-          const created = p.createdAt ? (typeof p.createdAt === 'number' ? new Date(p.createdAt).toISOString() : p.createdAt) : "Pending";
-          return {
-            id: p.uid,
-            name: `${name} (Pending)`,
-            email: p.email || "",
-            phone: p.phoneNumber || "",
-            type: role,
-            location,
-            registeredDate: created,
-          } as DisplayUser;
-        });
-
-        displayUsers.unshift(...pendingDisplay);
-      }
       console.log('[Admin] displayUsers count ->', displayUsers.length);
       setUsers(displayUsers);
     } catch (error) {
@@ -235,21 +213,7 @@ const UsersManagement = () => {
   ];
 
   if (isLoading) {
-    return (
-      <View style={styles.mainContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#1E293B" />
-        <LinearGradient
-          colors={['#1E293B', '#334155', '#475569']}
-          style={styles.headerGradient}
-        >
-          <Text style={styles.headerTitle}>Users Management</Text>
-        </LinearGradient>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#1E293B" />
-          <Text style={styles.loadingText}>Loading users...</Text>
-        </View>
-      </View>
-    );
+    return <LoadingScreen icon="people" message="Loading users..." color="#1E293B" />;
   }
 
   return (

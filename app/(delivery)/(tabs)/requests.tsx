@@ -1,4 +1,5 @@
 import AppointmentCard from "@/component/AppointmentCard";
+import LoadingScreen from "@/component/LoadingScreen";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -155,13 +156,7 @@ const DeliveryRequests = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading requests...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="bicycle" message="Loading delivery requests..." />;
   }
 
   return (

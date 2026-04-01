@@ -5,13 +5,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Animated, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const DeleteAccount = () => {
   const router = useRouter();
-  const { logout } = useAuthContext();
+  const { deleteCurrentAccount } = useAuthContext();
   const [showModal, setShowModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const modalFadeAnim = useRef(new Animated.Value(0)).current;
 
   // Animation refs for content
@@ -50,9 +51,21 @@ const DeleteAccount = () => {
     }).start(() => setShowModal(false));
   };
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     closeModal();
-    logout();
+    setIsDeleting(true);
+    try {
+      await deleteCurrentAccount();
+      Alert.alert("Account deleted", "Your account has been permanently deleted.");
+      router.replace("/(auth)");
+    } catch (error: any) {
+      Alert.alert(
+        "Delete failed",
+        error?.message || "Unable to delete account right now. Please try again.",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -120,7 +133,11 @@ const DeleteAccount = () => {
             </View>
 
             {/* Delete Button */}
-            <TouchableOpacity style={styles.deleteButton} onPress={openModal}>
+            <TouchableOpacity
+              style={[styles.deleteButton, isDeleting && { opacity: 0.7 }]}
+              onPress={openModal}
+              disabled={isDeleting}
+            >
               <Ionicons name="trash" size={20} color={colors.white} />
               <Text style={styles.deleteButtonText}>Delete My Account</Text>
             </TouchableOpacity>

@@ -1,6 +1,7 @@
 import { SearchIcon } from "@/assets/svg";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
+import LoadingScreen from "@/component/LoadingScreen";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import LabTestService, { LabTestRequest, TestRequestStatus } from "@/services/LabTestService";
@@ -116,12 +117,7 @@ const TestRequests = () => {
   ];
 
   if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading test requests...</Text>
-      </View>
-    );
+    return <LoadingScreen icon="flask" message="Loading test requests..." />;
   }
 
   return (

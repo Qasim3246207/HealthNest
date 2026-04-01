@@ -9,6 +9,8 @@ import {
     setDoc,
     Timestamp,
     where,
+    orderBy,
+    limit
 } from "firebase/firestore";
 
 export interface NurseChatMessage {
@@ -161,7 +163,9 @@ class NurseChatService {
     try {
       const q = query(
         collection(db, this.messagesCollection),
-        where("conversationId", "==", conversationId)
+        where("conversationId", "==", conversationId),
+        orderBy("timestamp", "asc"),
+        limit(100)
       );
 
       return onSnapshot(q, (snapshot) => {
@@ -169,8 +173,7 @@ class NurseChatService {
           .map((doc) => ({
             id: doc.id,
             ...(doc.data() as Omit<NurseChatMessage, "id">),
-          }))
-          .sort((a, b) => a.timestamp.toDate().getTime() - b.timestamp.toDate().getTime());
+          }));
         callback(messages);
       });
     } catch (error) {
@@ -187,7 +190,9 @@ class NurseChatService {
     try {
       const q = query(
         collection(db, this.conversationsCollection),
-        where("patientId", "==", patientId)
+        where("patientId", "==", patientId),
+        orderBy("lastMessageTime", "desc"),
+        limit(50)
       );
 
       return onSnapshot(q, (snapshot) => {
@@ -195,8 +200,7 @@ class NurseChatService {
           .map((doc) => ({
             id: doc.id,
             ...(doc.data() as Omit<NurseConversation, "id">),
-          }))
-          .sort((a, b) => b.lastMessageTime.toDate().getTime() - a.lastMessageTime.toDate().getTime());
+          }));
         callback(conversations);
       });
     } catch (error) {
@@ -213,7 +217,9 @@ class NurseChatService {
     try {
       const q = query(
         collection(db, this.conversationsCollection),
-        where("nurseId", "==", nurseId)
+        where("nurseId", "==", nurseId),
+        orderBy("lastMessageTime", "desc"),
+        limit(50)
       );
 
       return onSnapshot(q, (snapshot) => {
@@ -221,8 +227,7 @@ class NurseChatService {
           .map((doc) => ({
             id: doc.id,
             ...(doc.data() as Omit<NurseConversation, "id">),
-          }))
-          .sort((a, b) => b.lastMessageTime.toDate().getTime() - a.lastMessageTime.toDate().getTime());
+          }));
         callback(conversations);
       });
     } catch (error) {

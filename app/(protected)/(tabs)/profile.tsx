@@ -4,6 +4,7 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { firebaseMessages } from "@/constant/messages";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { PatientInfo, useAuthContext } from "@/hooks/useFirebaseAuth";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -56,7 +57,7 @@ const Profile = () => {
     const lastName = user?.lastname || "";
     const fullName =
       `${firstName} ${lastName}`.trim() || user?.email?.split("@")[0] || "User";
-    const profileImage = additionalInfo?.profileImage || null;
+    const profileImage = normalizeImageUrl(additionalInfo?.profileImage || null);
     const role = user?.role?.toUpperCase() || "PATIENT";
     const email = user?.email || "user@healthnest.com";
     const bloodGroup = additionalInfo?.bloodGroup || null;
@@ -216,6 +217,18 @@ const Profile = () => {
                 title="Change Password"
                 description="Update your account password"
                 onPress={() => router.push("/(protected)/change-password")}
+              />
+              <ProfileOptions
+                leftIcon={
+                  <Ionicons
+                    name="trash-outline"
+                    size={22}
+                    color={colors.danger}
+                  />
+                }
+                title="Delete Account"
+                description="Permanently remove your account"
+                onPress={() => router.push("/(protected)/delete-account")}
               />
               <ProfileOptions
                 leftIcon={

@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as AuthSession from "expo-auth-session";
+import * as FileSystem from "expo-file-system";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
     createUserWithEmailAndPassword,
+  deleteUser,
     EmailAuthProvider,
     updatePassword as firebaseUpdatePassword,
     GoogleAuthProvider,
@@ -17,7 +19,7 @@ import {
 } from "firebase/auth";
 import {
     collection,
-    deleteDoc,
+  deleteDoc,
     doc,
     getDoc,
     getDocs,
@@ -26,7 +28,7 @@ import {
     where,
 } from "firebase/firestore";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { auth, db, storage } from "@/config/firebase";
+  import { auth, db, storage } from "@/config/firebase";
 import { firebaseMessages } from "@/constant/messages";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
@@ -143,6 +145,7 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<any>;
 
   logout: () => Promise<void>;
+  deleteCurrentAccount: () => Promise<void>;
 
   resetPassword: (email: string) => Promise<void>;
 
@@ -198,6 +201,8 @@ const safeJSONParse = (s: string | null) => {
 const normalizeRole = (r?: string) => {
   if (!r) return undefined;
   const map: { [k: string]: string } = {
+    Admin: "admin",
+    admin: "admin",
     User: "user",
     user: "user",
     Lab: "lab",
@@ -234,14 +239,98 @@ export const AuthProvider = ({ children }: any) => {
     try {
       if (!auth.currentUser) return null;
 
-      const ref = doc(db, "users", auth.currentUser.uid);
-      const snap = await getDoc(ref);
+      const firebaseUser = auth.currentUser;
+      const buildProfile = (
+        data: any,
+        sourceCollection: "admins" | "users",
+      ): UserProfile => {
+        let resolvedRole =
+          sourceCollection === "admins"
+            ? "admin"
+            : (normalizeRole(data?.role || "user") as string);
 
-      if (!snap.exists()) return null;
+        if (sourceCollection === "users" && resolvedRole === "admin") {
+          resolvedRole = "user";
+        }
 
+        const returnedProfile = {
+          uid: firebaseUser.uid,
+          ...data,
+          role: resolvedRole,
+          email: data?.email || firebaseUser.email || "",
+          profileCompleted: sourceCollection === "admins" ? true : !!data?.profileCompleted,
+        } as UserProfile;
+        
+        console.log(`[getUserProfile] buildProfile returning from ${sourceCollection}:`, returnedProfile);
+        return returnedProfile;
+      };
+
+      // Fetch from admins collection first
+      const adminRef = doc(db, "admins", firebaseUser.uid);
+      try {
+        const adminSnap = await getDoc(adminRef);
+        console.log("[getUserProfile] adminSnap exists?", adminSnap.exists(), "for uid:", firebaseUser.uid);
+        if (adminSnap.exists()) {
+          console.log("[getUserProfile] Found admin profile, building profile...");
+          return buildProfile(adminSnap.data(), "admins");
+        }
+      } catch (err) {
+        console.error("[getUserProfile] Error checking admin document:", err);
+      }
+
+      const userRef = doc(db, "users", firebaseUser.uid);
+      try {
+        const userSnap = await getDoc(userRef);
+        console.log("[getUserProfile] userSnap exists?", userSnap.exists(), "for uid:", firebaseUser.uid);
+        if (userSnap.exists()) {
+          console.log("[getUserProfile] Found user profile, building profile...");
+          return buildProfile(userSnap.data(), "users");
+        }
+      } catch (err) {
+        console.error("[getUserProfile] Error checking user document:", err);
+      }
+
+      // Fallback: if profile doc created under wrong ID, find by email in users only
+      if (firebaseUser.email) {
+        try {
+          const userByEmailQ = query(
+            collection(db, "users"),
+            where("email", "==", firebaseUser.email),
+          );
+          const userByEmailSnap = await getDocs(userByEmailQ);
+          if (!userByEmailSnap.empty) {
+            const userData = userByEmailSnap.docs[0].data() as any;
+            const resolvedUserRole = normalizeRole(userData?.role || "user") as string;
+            const migratedUser = {
+              ...userData,
+              uid: firebaseUser.uid,
+              email: userData?.email || firebaseUser.email || "",
+              role: resolvedUserRole === "admin" ? "user" : resolvedUserRole,
+              updatedAt: new Date().toISOString(),
+            };
+            try {
+              await setDoc(userRef, migratedUser, { merge: true });
+            } catch (syncErr) {
+              console.warn("Failed to sync user email-fallback profile:", syncErr);
+            }
+            return buildProfile(migratedUser, "users");
+          }
+        } catch (fallbackErr) {
+          console.warn("Email fallback profile lookup failed:", fallbackErr);
+        }
+      }
+
+      // Final default profile
       return {
-        uid: auth.currentUser.uid,
-        ...snap.data(),
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || "",
+        firstname: firebaseUser.displayName?.split(" ")[0] || "",
+        lastname: firebaseUser.displayName?.split(" ").slice(1).join(" ") || "",
+        phoneNumber: firebaseUser.phoneNumber || "",
+        role: "user",
+        createdAt: Date.now(),
+        profileCompleted: true,
+        emailVerified: firebaseUser.emailVerified,
       } as UserProfile;
     } catch (e) {
       return null;
@@ -368,6 +457,8 @@ export const AuthProvider = ({ children }: any) => {
     };
     try {
       setLoading(true);
+      skipAuthHandlingRef.current = true; // Tell the auth listener to ignore the upcoming temporary login during registration
+
       // Check if email already exists is skipped for brevity
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -434,6 +525,9 @@ export const AuthProvider = ({ children }: any) => {
       toast.show(msg as any);
       return { success: false };
     } finally {
+      setTimeout(() => {
+        skipAuthHandlingRef.current = false;
+      }, 500);
       setLoading(false);
     }
   };
@@ -560,6 +654,69 @@ export const AuthProvider = ({ children }: any) => {
     setUser(null);
   };
 
+  const deleteCurrentAccount = async () => {
+    if (!auth.currentUser) {
+      throw new Error("Not authenticated");
+    }
+
+    const firebaseUser = auth.currentUser;
+    const uid = firebaseUser.uid;
+
+    let phoneDigits = "";
+    try {
+      const [userSnap, adminSnap] = await Promise.all([
+        getDoc(doc(db, "users", uid)),
+        getDoc(doc(db, "admins", uid)),
+      ]);
+      const profilePhone = (
+        userSnap.data()?.phoneNumber || adminSnap.data()?.phoneNumber || ""
+      ).toString();
+      if (profilePhone) {
+        phoneDigits = profilePhone.replace(/\D+/g, "");
+      }
+    } catch (error) {
+      console.warn("Failed to read user profile before account deletion:", error);
+    }
+
+    try {
+      await Promise.allSettled([
+        deleteDoc(doc(db, "users", uid)),
+        deleteDoc(doc(db, "admins", uid)),
+      ]);
+    } catch (error: any) {
+      throw new Error(
+        error?.message ||
+          "Unable to delete your account data from Firestore. Please check permissions and try again.",
+      );
+    }
+
+    await Promise.allSettled([
+      deleteDoc(doc(db, "pendingUsers", uid)),
+      phoneDigits
+        ? deleteDoc(doc(db, "publicPhoneIndex", phoneDigits))
+        : Promise.resolve(),
+    ]);
+
+    try {
+      await deleteUser(firebaseUser);
+    } catch (error: any) {
+      if (error?.code === "auth/requires-recent-login") {
+        throw new Error(
+          "For security, please login again and then retry account deletion.",
+        );
+      }
+      throw new Error(error?.message || "Account auth deletion failed.");
+    }
+
+    await AsyncStorage.multiRemove([
+      PENDING_USER_KEY,
+      OTP_KEY,
+      VERIFICATION_COMPLETE_KEY,
+    ]);
+
+    setUser(null);
+  };
+
   // ---------------------------------------------------
   // PASSWORD RESET (email based)
   // ---------------------------------------------------
@@ -646,10 +803,23 @@ export const AuthProvider = ({ children }: any) => {
   // ---------------------------------------------------
   // Save additional info (role-specific) and mark profile completed
   // ---------------------------------------------------
+  const convertLocalUriToDataUrl = async (uri: string): Promise<string | null> => {
+    try {
+      if (uri.startsWith("data:image")) return uri;
+      const file = new FileSystem.File(uri);
+      const base64 = await file.base64();
+      return `data:image/jpeg;base64,${base64}`;
+    } catch (error) {
+      console.warn("Failed to convert local image to base64:", error);
+      return null;
+    }
+  };
+
   const saveAdditionalInfo = async (info: AdditionalInfo): Promise<void> => {
     try {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
+      const profileCollection = user?.role === "admin" ? "admins" : "users";
       
       // Upload profile image if it is a local file URI
       let updatedProfileImage = (info as any).profileImage;
@@ -657,8 +827,8 @@ export const AuthProvider = ({ children }: any) => {
         updatedProfileImage &&
         (updatedProfileImage.startsWith("file://") ||
           updatedProfileImage.startsWith("content://") ||
-          updatedProfileImage.startsWith("data:") ||
-          !updatedProfileImage.startsWith("http"))
+          (updatedProfileImage.startsWith("data:") && !updatedProfileImage.startsWith("data:image")) ||
+          (!updatedProfileImage.startsWith("http") && !updatedProfileImage.startsWith("data:image")))
       ) {
         try {
           const blob: any = await new Promise((resolve, reject) => {
@@ -671,12 +841,21 @@ export const AuthProvider = ({ children }: any) => {
           });
           const fileName = `profiles/${uid}_${Date.now()}.jpg`;
           const imageRef = ref(storage, fileName);
-          await uploadBytes(imageRef, blob);
+          await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
           updatedProfileImage = await getDownloadURL(imageRef);
           (info as any).profileImage = updatedProfileImage;
         } catch (uploadError) {
           console.error("Error uploading profile image:", uploadError);
-          // Proceed to save remaining info even if image upload fails
+          if (
+            updatedProfileImage.startsWith("file://") ||
+            updatedProfileImage.startsWith("content://")
+          ) {
+            const fallbackImage = await convertLocalUriToDataUrl(updatedProfileImage);
+            if (fallbackImage) {
+              updatedProfileImage = fallbackImage;
+              (info as any).profileImage = fallbackImage;
+            }
+          }
         }
       }
 
@@ -686,8 +865,8 @@ export const AuthProvider = ({ children }: any) => {
         updatedCertification &&
         (updatedCertification.startsWith("file://") ||
           updatedCertification.startsWith("content://") ||
-          updatedCertification.startsWith("data:") ||
-          !updatedCertification.startsWith("http"))
+          (updatedCertification.startsWith("data:") && !updatedCertification.startsWith("data:image")) ||
+          (!updatedCertification.startsWith("http") && !updatedCertification.startsWith("data:image")))
       ) {
         try {
           const blob: any = await new Promise((resolve, reject) => {
@@ -700,16 +879,27 @@ export const AuthProvider = ({ children }: any) => {
           });
           const fileName = `certifications/${uid}_${Date.now()}.jpg`;
           const imageRef = ref(storage, fileName);
-          await uploadBytes(imageRef, blob);
+          await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
           updatedCertification = await getDownloadURL(imageRef);
           (info as any).certification = updatedCertification;
         } catch (uploadError) {
           console.error("Error uploading certification image:", uploadError);
-          // Proceed to save remaining info even if image upload fails
+          if (
+            updatedCertification.startsWith("file://") ||
+            updatedCertification.startsWith("content://")
+          ) {
+            const fallbackCertification = await convertLocalUriToDataUrl(
+              updatedCertification,
+            );
+            if (fallbackCertification) {
+              updatedCertification = fallbackCertification;
+              (info as any).certification = fallbackCertification;
+            }
+          }
         }
       }
 
-      const userDocRef = doc(db, "users", uid);
+      const userDocRef = doc(db, profileCollection, uid);
       await setDoc(
         userDocRef,
         {
@@ -741,7 +931,8 @@ export const AuthProvider = ({ children }: any) => {
     try {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
-      const userDocRef = doc(db, "users", uid);
+      const profileCollection = user?.role === "admin" ? "admins" : "users";
+      const userDocRef = doc(db, profileCollection, uid);
       await setDoc(
         userDocRef,
         { ...data, updatedAt: new Date().toISOString() },
@@ -807,6 +998,7 @@ export const AuthProvider = ({ children }: any) => {
         login,
         loginWithGoogle,
         logout,
+        deleteCurrentAccount,
         resetPassword,
         getUserProfile,
         getAllUsers,
@@ -924,6 +1116,30 @@ export const AuthProvider = ({ children }: any) => {
                     doc(db, "pendingUsers", userCredential.user.uid),
                   );
                 } catch (_) {}
+
+                // Best-effort cleanup: remove stale pending docs with the same email
+                try {
+                  const pendingByEmailQuery = query(
+                    collection(db, "pendingUsers"),
+                    where("email", "==", pendingUser.email),
+                  );
+                  const pendingByEmailSnap = await getDocs(pendingByEmailQuery);
+                  await Promise.all(
+                    pendingByEmailSnap.docs
+                      .filter((d) => d.id !== userCredential.user.uid)
+                      .map((d) =>
+                        deleteDoc(d.ref).catch((err) => {
+                          console.warn(
+                            "Failed to cleanup stale pending user doc:",
+                            d.id,
+                            err,
+                          );
+                        }),
+                      ),
+                  );
+                } catch (cleanupErr) {
+                  console.warn("Pending user email cleanup failed:", cleanupErr);
+                }
 
                 // Create publicPhoneIndex entry
                 const digitsOnly = (pendingUser.phoneNumber || "").replace(
@@ -1086,3 +1302,4 @@ export const useFirebaseAuth = () => {
 
 // Alias for compatibility with existing imports
 export const useAuthContext = useFirebaseAuth;
+

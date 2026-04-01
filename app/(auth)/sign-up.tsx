@@ -229,9 +229,32 @@ export default function SignupScreen() {
     setFieldValue,
     setFieldTouched,
     isValid,
-    dirty,
     isSubmitting,
   } = formik;
+
+  const isHomeSamplingRole = values.role === "Home Sampling";
+  const hasRequiredFields =
+    values.firstname.trim().length > 0 &&
+    values.lastname.trim().length > 0 &&
+    values.email.trim().length > 0 &&
+    values.password.length > 0 &&
+    values.confirmPassword.length > 0 &&
+    values.role.trim().length > 0 &&
+    values.dateOfBirth.trim().length > 0 &&
+    values.phoneNumber.trim().length > 0;
+
+  const hasHomeSamplingRequiredFields =
+    !isHomeSamplingRole ||
+    (selectedQualification.trim().length > 0 &&
+      selectedExperience.trim().length > 0 &&
+      selectedAvailability.trim().length > 0 &&
+      !!hsLocation);
+
+  const canSubmit =
+    hasRequiredFields &&
+    hasHomeSamplingRequiredFields &&
+    Object.keys(errors).length === 0 &&
+    !isSubmitting;
 
   // ----------------------
   // Date Picker Handler
@@ -567,10 +590,10 @@ export default function SignupScreen() {
             {/* SUBMIT BUTTON */}
             <AppButton
               onPress={() => handleSubmit()}
-              disabled={!isValid || isSubmitting}
+              disabled={!canSubmit}
               containerStyle={[
                 styles.submitButton,
-                !isValid || isSubmitting
+                !canSubmit
                   ? styles.submitButtonDisabled
                   : undefined,
               ]}

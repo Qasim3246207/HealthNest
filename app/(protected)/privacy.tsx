@@ -2,6 +2,7 @@ import DataManagement from "@/component/DataManagement";
 import PrivacyControl from "@/component/PrivacyControl";
 import PrivacyInfoCard from "@/component/PrivacyInfoCard";
 import { appStyles, colors, Fonts, sizes } from "@/constant/theme";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -26,8 +27,10 @@ interface PrivacyOption {
 
 const Privacy = () => {
   const router = useRouter();
+  const { deleteCurrentAccount } = useAuthContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   useEffect(() => {
     Animated.parallel([
@@ -83,12 +86,33 @@ const Privacy = () => {
   };
 
   const handleDeleteAccount = () => {
+    if (isDeletingAccount) return;
+
     Alert.alert(
       "Delete Account",
       "Are you sure you want to delete your account? This action cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => console.log("Account deleted") },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setIsDeletingAccount(true);
+              await deleteCurrentAccount();
+              Alert.alert("Account deleted", "Your account has been permanently deleted.", [
+                { text: "OK", onPress: () => router.replace("/(auth)") },
+              ]);
+            } catch (error: any) {
+              Alert.alert(
+                "Delete failed",
+                error?.message || "Unable to delete account right now. Please try again.",
+              );
+            } finally {
+              setIsDeletingAccount(false);
+            }
+          },
+        },
       ]
     );
   };

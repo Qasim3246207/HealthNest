@@ -1,4 +1,5 @@
 import { colors, Fonts, sizes } from "@/constant/theme";
+import LoadingScreen from "@/component/LoadingScreen";
 import PaymentService, { BNPLApplication } from "@/services/PaymentService";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
@@ -130,12 +131,7 @@ const AdminBNPLScreen = () => {
   };
 
   if (isLoading) {
-    return (
-      <View style={[styles.container, styles.centerContent]}>
-        <StatusBar barStyle="dark-content" />
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <LoadingScreen icon="card" message="Loading BNPL applications..." />;
   }
 
   return (

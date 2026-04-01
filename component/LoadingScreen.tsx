@@ -14,23 +14,35 @@ interface LoadingScreenProps {
   iconSize?: number;
   message?: string;
   color?: string;
+  size?: number | "small" | "large";
+  style?: any;
+  fullScreen?: boolean;
 }
 
 const LoadingScreen: React.FC<LoadingScreenProps> = ({
   icon = "flask",
   iconSize = 48,
-  message = "Loading...",
+  message,
   color = colors.primary,
+  size,
+  style,
+  fullScreen,
 }) => {
+  const isFullScreen = fullScreen || message !== undefined;
+
+  if (!isFullScreen) {
+    return <ActivityIndicator size={size || "small"} color={color} style={style} />;
+  }
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />      
       <View style={styles.content}>
         <View style={[styles.iconContainer, { backgroundColor: color + "15" }]}>
-          <Ionicons name={icon} size={iconSize} color={color} />
+          <Ionicons name={icon} size={iconSize} color={color} />                        
         </View>
-        <ActivityIndicator size="large" color={color} style={styles.spinner} />
-        <Text style={[styles.message, { color: colors.gray }]}>{message}</Text>
+        <ActivityIndicator size={size || "large"} color={color} style={styles.spinner} /> 
+        <Text style={[styles.message, { color: colors.gray }]}>{message || "Loading..."}</Text> 
       </View>
     </View>
   );

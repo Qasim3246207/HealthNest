@@ -3,6 +3,7 @@ import FormInput from "@/component/FormInput";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { AdminInfo, useAuthContext } from "@/hooks/useFirebaseAuth";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -56,7 +57,7 @@ const EditProfile = () => {
         email: user.email || "",
         phone: user.phoneNumber || "",
       });
-      setProfileImage(user.additionalInfo?.profileImage || null);
+      setProfileImage(normalizeImageUrl(user.additionalInfo?.profileImage || null));
     }
   }, [user]);
 
