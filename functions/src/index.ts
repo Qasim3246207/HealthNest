@@ -211,3 +211,47 @@ export const sendPasswordResetOTP = functions.https.onCall(async (data, context)
     throw new functions.https.HttpsError('internal', 'Failed to generate OTP');
   }
 });
+
+/**
+ * Callable Cloud Function: permanently delete authenticated user's account data
+ * Deletes users/{uid}, pendingUsers/{uid}, publicPhoneIndex/{digits} and Firebase Auth user.
+ */
+export const deleteMyAccount = functions.https.onCall(async (data, context) => {
+  if (!context.auth?.uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
+  }
+
+  const uid = context.auth.uid;
+  const payloadDigits = String(data?.phoneDigits || "").replace(/\D+/g, "");
+
+  try {
+    const db = admin.firestore();
+
+    let phoneDigits = payloadDigits;
+    const userRef = db.collection("users").doc(uid);
+    const userSnap = await userRef.get();
+
+    if (!phoneDigits && userSnap.exists) {
+      const profilePhone = String(userSnap.data()?.phoneNumber || "");
+      phoneDigits = profilePhone.replace(/\D+/g, "");
+    }
+
+    const batch = db.batch();
+    batch.delete(userRef);
+    batch.delete(db.collection("pendingUsers").doc(uid));
+    if (phoneDigits) {
+      batch.delete(db.collection("publicPhoneIndex").doc(phoneDigits));
+    }
+
+    await batch.commit();
+    await admin.auth().deleteUser(uid);
+
+    return { success: true, uid };
+  } catch (error: any) {
+    console.error("deleteMyAccount error:", error);
+    throw new functions.https.HttpsError(
+      "internal",
+      error?.message || "Failed to permanently delete account.",
+    );
+  }
+});

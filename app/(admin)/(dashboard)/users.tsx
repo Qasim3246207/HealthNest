@@ -1,12 +1,10 @@
 import AdminTable, { TableColumn } from "@/component/admin/AdminTable";
 import FormInput from "@/component/FormInput";
 import LoadingScreen from "@/component/LoadingScreen";
-import { db } from "@/config/firebase";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext, User } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { collection, getDocs } from "firebase/firestore";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -78,26 +76,6 @@ const UsersManagement = () => {
         return !isDeleted;
       });
       console.log('[Admin] getAllUsers ->', firestoreUsers && firestoreUsers.length ? `${firestoreUsers.length} users` : 'no users', firestoreUsers);
-      // also include pendingUsers (not yet verified) so admin can manage them
-      let pendingUsers: any[] = [];
-      try {
-        const pendingSnap = await getDocs(collection(db, "pendingUsers"));
-        pendingUsers = pendingSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
-        console.log('[Admin] pendingUsers ->', pendingUsers && pendingUsers.length ? `${pendingUsers.length} pending` : 'no pending', pendingUsers);
-      } catch (e) {
-        console.warn("Failed to fetch pendingUsers:", e);
-      }
-      const existingUserIds = new Set(activeUsers.map((u: User) => u.uid));
-      const filteredPendingUsers = pendingUsers.filter((p: any) => {
-        const pendingId = p?.uid || p?.id;
-        const isDeleted =
-          p?.isDeleted === true ||
-          Boolean(p?.deletedAt) ||
-          Boolean(p?.deleted);
-        const isAlreadyVerifiedUser = pendingId && existingUserIds.has(pendingId);
-        const isVerifiedPending = p?.verified === true;
-        return !isDeleted && !isAlreadyVerifiedUser && !isVerifiedPending;
-      });
 
       const displayUsers: DisplayUser[] = activeUsers.map((u: User) => {
         // Get location from additionalInfo
@@ -119,26 +97,6 @@ const UsersManagement = () => {
         };
       });
 
-      // append pending users (mark as pending in registeredDate)
-      if (filteredPendingUsers.length) {
-        const pendingDisplay = filteredPendingUsers.map((p) => {
-          const name = `${p.firstname || ""} ${p.lastname || ""}`.trim() || "Unknown";
-          const location = (p.city || p.address) || "-";
-          const role = mapRoleToType(p.role || "user");
-          const created = p.createdAt ? (typeof p.createdAt === 'number' ? new Date(p.createdAt).toISOString() : p.createdAt) : "Pending";
-          return {
-            id: p.uid || p.id || `${p.email || "pending"}-${p.phoneNumber || ""}`,
-            name: `${name} (Pending)`,
-            email: p.email || "",
-            phone: p.phoneNumber || "",
-            type: role,
-            location,
-            registeredDate: created,
-          } as DisplayUser;
-        });
-
-        displayUsers.unshift(...pendingDisplay);
-      }
       console.log('[Admin] displayUsers count ->', displayUsers.length);
       setUsers(displayUsers);
     } catch (error) {

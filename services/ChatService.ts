@@ -8,7 +8,9 @@ import {
   query,
   setDoc,
   Timestamp,
-  where
+  where,
+  orderBy,
+  limit
 } from "firebase/firestore";
 
 export interface ChatMessage {
@@ -153,7 +155,9 @@ class ChatService {
     try {
       const q = query(
         collection(db, "messages"),
-        where("conversationId", "==", conversationId)
+        where("conversationId", "==", conversationId),
+        orderBy("timestamp", "asc"),
+        limit(100)
       );
 
       const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -161,8 +165,7 @@ class ChatService {
           .map((doc) => ({
             id: doc.id,
             ...(doc.data() as Omit<ChatMessage, "id">),
-          }))
-          .sort((a, b) => a.timestamp.toDate().getTime() - b.timestamp.toDate().getTime());
+          }));
         callback(messages);
       });
 
@@ -184,22 +187,21 @@ class ChatService {
     try {
       const filterField = isDeliveryPerson ? "deliveryPersonId" : "patientId";
 
-      const q = query(
-        collection(db, "conversations"),
-        where(filterField, "==", userId)
-      );
+        const q = query(
+          collection(db, "conversations"),
+          where(filterField, "==", userId),
+          orderBy("lastMessageTime", "desc"),
+          limit(50)
+        );
 
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        const conversations: Conversation[] = snapshot.docs
-          .map((doc) => ({
-            id: doc.id,
-            ...(doc.data() as Omit<Conversation, "id">),
-          }))
-          .sort((a, b) => b.lastMessageTime.toDate().getTime() - a.lastMessageTime.toDate().getTime());
-        callback(conversations);
-      });
-
-      return unsubscribe;
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+          const conversations: Conversation[] = snapshot.docs
+            .map((doc) => ({
+              id: doc.id,
+              ...(doc.data() as Omit<Conversation, "id">),
+            }));
+          callback(conversations);
+        });      return unsubscribe;
     } catch (error) {
       console.error("Error listening to conversations:", error);
       throw error;

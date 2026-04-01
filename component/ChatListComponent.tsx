@@ -49,9 +49,8 @@ const ChatListComponent: React.FC<ChatListComponentProps> = ({
   );
 
   const renderChatItem = ({ item, index }: { item: ChatUser; index: number }) => (
-    <Animatable.View 
-      animation="fadeInUp" 
-      delay={index * 50} 
+    <Animatable.View
+      animation="fadeIn"
       duration={400}
       useNativeDriver
     >

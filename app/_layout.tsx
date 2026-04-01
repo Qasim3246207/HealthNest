@@ -47,7 +47,27 @@ function InnerLayout() {
   const hasNavigatedRef = useRef(false);
   const lastNavigationRef = useRef<string>("");
 
-  const role = user?.role || "user";
+  const role = (() => {
+    const rawRole = (user?.role || "user").toString().trim();
+    const roleMap: Record<string, string> = {
+      admin: "admin",
+      Admin: "admin",
+      user: "user",
+      User: "user",
+      nurse: "nurse",
+      Nurse: "nurse",
+      lab: "lab",
+      Lab: "lab",
+      delivery: "delivery",
+      Delivery: "delivery",
+      "Medicine Delivery": "delivery",
+      "Medicine delivery": "delivery",
+      home_sampling: "home_sampling",
+      "Home Sampling": "home_sampling",
+      "Home sampling": "home_sampling",
+    };
+    return roleMap[rawRole] || rawRole.toLowerCase();
+  })();
 
   // State to differentiate between email verification and password reset
   const [pendingUserType, setPendingUserType] = useState<
@@ -149,6 +169,8 @@ function InnerLayout() {
   // Navigation logic
   useEffect(() => {
     console.log("[RootLayout] Checking navigation state", {
+      profileCompleted: user?.profileCompleted,
+      role: role,
       fontsLoaded,
       isLoading,
       hasPendingUser,
@@ -276,6 +298,19 @@ function InnerLayout() {
     }
 
     if (role === "user" && currentGroup !== "(protected)") {
+      safeNavigate("/(protected)/(tabs)");
+      return;
+    }
+
+    if (
+      role !== "admin" &&
+      role !== "nurse" &&
+      role !== "delivery" &&
+      role !== "home_sampling" &&
+      role !== "lab" &&
+      role !== "user" &&
+      currentGroup !== "(protected)"
+    ) {
       safeNavigate("/(protected)/(tabs)");
       return;
     }
