@@ -66,6 +66,12 @@ export default function DashboardLayout() {
       badge: complaintsBadge,
     },
     {
+      name: "payments",
+      label: "Escrow",
+      icon: "wallet-outline" as keyof typeof Ionicons.glyphMap,
+      iconFilled: "wallet" as keyof typeof Ionicons.glyphMap,
+    },
+    {
       name: "settings",
       label: "Settings",
       icon: "settings-outline" as keyof typeof Ionicons.glyphMap,
@@ -86,6 +92,7 @@ export default function DashboardLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="users" />
       <Tabs.Screen name="complaints" />
+      <Tabs.Screen name="payments" />
       <Tabs.Screen name="settings" />
       {/* Hidden screens - accessible from dashboard but not in tab bar */}
       <Tabs.Screen

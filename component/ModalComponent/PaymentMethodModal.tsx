@@ -1,8 +1,11 @@
 import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import PaymentService from "@/services/PaymentService";
+import SafepayService from "@/services/SafepayService";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
 import React, { useEffect, useState } from "react";
 import {
     ActivityIndicator,
@@ -18,7 +21,7 @@ import {
 } from "react-native";
 import AppButton from "../AppButton";
 
-type PaymentMethod = "cash" | "card" | "jazzcash" | "easypaisa" | "bank" | "pay_later";
+export type PaymentMethod = "cash" | "safepay" | "easypaisa" | "bank" | "pay_later";
 
 interface PaymentOption {
   id: PaymentMethod;
@@ -46,7 +49,7 @@ interface PaymentMethodModalProps {
   totalAmount: string;
 }
 
-type ModalStep = "select" | "card_details" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
+type ModalStep = "select" | "safepay_webview" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
 
 const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   visible,
@@ -69,6 +72,9 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   // Mobile wallet
   const [mobileNumber, setMobileNumber] = useState("");
   
+  // SafePay state
+  const [isSafepayLoading, setIsSafepayLoading] = useState(false);
+
   // Pay later verification
   const [cnicNumber, setCnicNumber] = useState("");
   const [cnicFrontImage, setCnicFrontImage] = useState<string | null>(null);
@@ -108,32 +114,25 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
 
   const paymentOptions: PaymentOption[] = [
     {
+      id: "safepay",
+      title: "Pay Securely with Safepay",
+      subtitle: "Visa, Mastercard, & Bank Accounts",
+      icon: <Ionicons name="shield-checkmark" size={26} color="#00C853" />,
+      iconBgColor: "#E8F5E9",
+    },
+    {
       id: "cash",
       title: "Cash on Visit",
-      subtitle: "Pay when sample is collected",
+      subtitle: "Pay directly at your location",
       icon: <MaterialCommunityIcons name="cash" size={26} color="#4CAF50" />,
-      iconBgColor: "#4CAF50",
-    },
-    {
-      id: "card",
-      title: "Credit/Debit Card",
-      subtitle: "Visa, Mastercard, UnionPay",
-      icon: <MaterialCommunityIcons name="credit-card-outline" size={26} color="#1976D2" />,
-      iconBgColor: "#1976D2",
-    },
-    {
-      id: "jazzcash",
-      title: "JazzCash",
-      subtitle: "Pay via JazzCash mobile wallet",
-      icon: <Text style={styles.walletIconText}>🎵</Text>,
-      iconBgColor: "#E31937",
+      iconBgColor: "#E8F5E9",
     },
     {
       id: "easypaisa",
-      title: "Easypaisa",
-      subtitle: "Pay via Easypaisa mobile wallet",
-      icon: <Text style={styles.walletIconText}>💚</Text>,
-      iconBgColor: "#00A651",
+      title: "Easypaisa Wallet",
+      subtitle: "Pay via Easypaisa mobile account",
+      icon: <Ionicons name="wallet-outline" size={26} color="#4CAF50" />,
+      iconBgColor: "#E8F5E9",
     },
     {
       id: "bank",
@@ -153,14 +152,15 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
 
   const handleMethodSelect = (method: PaymentMethod) => {
     setSelectedMethod(method);
-    
+
     switch (method) {
       case "cash":
         break;
-      case "card":
-        setCurrentStep("card_details");
+      case "safepay":
+        // Simulated Safepay Flow: Automatically confirming in test mode 
+        // Later we will put WebView for Safepay Checkout here
+        setCurrentStep("safepay_webview");
         break;
-      case "jazzcash":
       case "easypaisa":
         setCurrentStep("mobile_wallet");
         break;
@@ -173,29 +173,85 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (selectedMethod === "cash") {
       onConfirm(selectedMethod);
-    } else if (selectedMethod === "card") {
-      onConfirm(selectedMethod, { cardNumber, cardExpiry, cardName });
-    } else if (selectedMethod === "jazzcash" || selectedMethod === "easypaisa") {
+      resetModal();
+    } else if (selectedMethod === "safepay") {
+      try {
+        setIsSafepayLoading(true);
+        // 1. Convert amount to number correctly (assuming totalAmount is string like "4,500" or similar)
+        const numericAmount = parseInt(totalAmount.replace(/\D/g, ""));
+        
+        // Safepay EXPECTS payment in lowest denomination (Paisa). If numericAmount is 2000 -> pass 200000
+        // Small amounts or wrong denominations instantly trigger a 'Tokenize Card' silent decline in their engine!
+        const safepayAmount = numericAmount * 100;
+
+        // 2. Init Tracker on Safepay
+        const trackerToken = await SafepayService.createOrderTracker(safepayAmount, "PKR");
+        
+        // 3. Generate CheckOut URL and order ID
+        const orderId = `ORD-${Date.now()}`;
+
+        // Generate dynamic Expo return URLs that work flawlessly whether in Expo Go or compiled App
+        const redirectUrl = Linking.createURL("payment-success", { queryParams: { order_id: orderId } });
+        const cancelUrl = Linking.createURL("payment-cancel", { queryParams: { order_id: orderId } });
+
+        const checkoutUrl = SafepayService.getCheckoutUrl(trackerToken, orderId, redirectUrl, cancelUrl);
+
+        // 4. Open in WebBrowser to properly catch the Expo deep link redirect back to the app!
+        // We are using `openAuthSessionAsync` because it naturally listens for the `redirectUrl` and instantly closes the browser.
+        const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
+
+        if (result.type === "success") {
+          // If the URL contains "cancel", it means user tapped Cancel & Return to merchant
+          if (result.url.includes("payment-cancel")) {
+             Alert.alert("Checkout Cancelled", "You did not complete the Safepay transaction.");
+          } else {
+             // 5. Create Escrow transaction for success
+             await SafepayService.createEscrowTransaction({
+               trackerToken,
+               providerId: "dummy_provider", 
+               providerName: "HealthNest Provider",
+               userId: user?.uid || "guest",
+               amount: numericAmount, // Save normal PKR back
+               commission: 15, // 15% commission template
+               status: "pending_release",
+               paymentMethod: "safepay"
+             });
+
+             Alert.alert("Payment Received", "Payment has been held in SafePay Escrow securely.");
+             onConfirm(selectedMethod, { mode: "safepay_real", orderId, trackerToken });
+             resetModal();
+          }
+        } else if (result.type === "cancel") {
+          // Handled manually dismissed browser
+          Alert.alert("Cancelled", "Checkout browser was closed.");
+        }
+      } catch (error) {
+        console.error("Safepay Initialization Error", error);
+        Alert.alert("Checkout Failed", "Could not initialize Safepay session");
+      } finally {
+        setIsSafepayLoading(false);
+      }
+    } else if (selectedMethod === "easypaisa") {
       onConfirm(selectedMethod, { mobileNumber });
+      resetModal();
     } else if (selectedMethod === "bank") {
       onConfirm(selectedMethod);
+      resetModal();
     } else if (selectedMethod === "pay_later") {
-      onConfirm(selectedMethod, { 
-        cnicNumber, 
+      onConfirm(selectedMethod, {
+        cnicNumber,
         cnicFrontImage,
         cnicBackImage,
         selfieImage,
-        emergencyContact, 
-        employerName 
+        emergencyContact,
+        employerName
       } as PayLaterVerificationData);
+      resetModal();
     }
-    resetModal();
-  };
-
-  const resetModal = () => {
+  };  const resetModal = () => {
     setSelectedMethod(null);
     setCurrentStep("select");
     setCardNumber("");
@@ -389,95 +445,39 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     </>
   );
 
-  const renderCardDetails = () => (
-    <ScrollView style={styles.formContainer} showsVerticalScrollIndicator={false}>
+  const renderSafepayWebView = () => (
+    <View style={styles.formContainer}>
       <View style={styles.formHeader}>
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.black} />
         </TouchableOpacity>
-        <Text style={styles.formTitle}>Card Details</Text>
+        <Text style={styles.formTitle}>Pay Securely with Safepay</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={styles.cardIcons}>
-        <Image 
-          source={{ uri: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/200px-Visa_Inc._logo.svg.png" }}
-          style={styles.cardBrandIcon}
-          resizeMode="contain"
-        />
-        <Image 
-          source={{ uri: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/200px-Mastercard-logo.svg.png" }}
-          style={styles.cardBrandIcon}
-          resizeMode="contain"
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Card Number</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="1234 5678 9012 3456"
-          placeholderTextColor={colors.gray}
-          value={cardNumber}
-          onChangeText={(text) => setCardNumber(formatCardNumber(text))}
-          keyboardType="number-pad"
-          maxLength={19}
-        />
-      </View>
-
-      <View style={styles.row}>
-        <View style={[styles.inputGroup, { flex: 1 }]}>
-          <Text style={styles.inputLabel}>Expiry Date</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="MM/YY"
-            placeholderTextColor={colors.gray}
-            value={cardExpiry}
-            onChangeText={(text) => setCardExpiry(formatExpiry(text))}
-            keyboardType="number-pad"
-            maxLength={5}
-          />
+      <View style={styles.safepayMockContainer}>
+        <Ionicons name="shield-checkmark" size={60} color="#00C853" style={{ marginBottom: 15 }} />
+        <Text style={styles.safepayMockTitle}>Redirecting to Safepay Checkout</Text>
+        <Text style={styles.safepayMockSubtitle}>Please do not close the app while we securely connect you.</Text>
+        
+        <View style={styles.secureNote}>
+          <Ionicons name="lock-closed" size={16} color={colors.primary} />
+          <Text style={styles.secureText}>Powered by Safepay (PCI-DSS Compliant)</Text>
         </View>
-        <View style={{ width: 12 }} />
-        <View style={[styles.inputGroup, { flex: 1 }]}>
-          <Text style={styles.inputLabel}>CVV</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="123"
-            placeholderTextColor={colors.gray}
-            value={cardCvv}
-            onChangeText={setCvv}
-            keyboardType="number-pad"
-            maxLength={4}
-            secureTextEntry
-          />
-        </View>
-      </View>
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Cardholder Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Name on card"
-          placeholderTextColor={colors.gray}
-          value={cardName}
-          onChangeText={setCardName}
-          autoCapitalize="words"
-        />
+        {isSafepayLoading ? (
+          <ActivityIndicator size="large" color="#00C853" style={{ marginTop: 30 }} />
+        ) : (
+          <View style={{ width: '100%', marginTop: 20 }}>
+            <AppButton
+              title={`Confirm Safepay Transaction of ${totalAmount}`}
+              onPress={handleConfirm}
+              style={{ marginBottom: 10 }}
+            />
+          </View>
+        )}
       </View>
-
-      <View style={styles.secureNote}>
-        <Ionicons name="lock-closed" size={16} color={colors.primary} />
-        <Text style={styles.secureText}>Your card details are encrypted and secure</Text>
-      </View>
-
-      <AppButton
-        title={`Pay ${totalAmount}`}
-        onPress={handleConfirm}
-        disabled={!isCardValid}
-      />
-      <View style={{ height: 30 }} />
-    </ScrollView>
+    </View>
   );
 
   const renderMobileWallet = () => (
@@ -486,15 +486,13 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.black} />
         </TouchableOpacity>
-        <Text style={styles.formTitle}>
-          {selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} Payment
-        </Text>
+        <Text style={styles.formTitle}>Easypaisa Payment</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={[styles.walletBanner, { backgroundColor: selectedMethod === "jazzcash" ? "#E31937" + "15" : "#00A651" + "15" }]}>
-        <Text style={[styles.walletBannerText, { color: selectedMethod === "jazzcash" ? "#E31937" : "#00A651" }]}>
-          {selectedMethod === "jazzcash" ? "🎵 JazzCash" : "💚 Easypaisa"}
+      <View style={[styles.walletBanner, { backgroundColor: "#00A651" + "15" }]}>
+        <Text style={[styles.walletBannerText, { color: "#00A651" }]}>
+          💚 Easypaisa
         </Text>
       </View>
 
@@ -515,12 +513,12 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         <Text style={styles.instructionTitle}>How to pay:</Text>
         <Text style={styles.instructionText}>1. Enter your registered mobile number</Text>
         <Text style={styles.instructionText}>2. You'll receive a payment request</Text>
-        <Text style={styles.instructionText}>3. Open your {selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} app</Text>
+        <Text style={styles.instructionText}>3. Open your Easypaisa app</Text>
         <Text style={styles.instructionText}>4. Approve the payment request</Text>
       </View>
 
       <AppButton
-        title={`Pay ${totalAmount} via ${selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"}`}
+        title={`Pay ${totalAmount} via Easypaisa`}
         onPress={handleConfirm}
         disabled={!isMobileValid}
       />
@@ -745,8 +743,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     switch (currentStep) {
       case "select":
         return renderPaymentOptions();
-      case "card_details":
-        return renderCardDetails();
+      case "safepay_webview":
+        return renderSafepayWebView();
       case "mobile_wallet":
         return renderMobileWallet();
       case "bank_transfer":
@@ -1150,5 +1148,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: Fonts.regular,
     color: colors.gray,
+  },
+  safepayMockContainer: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: '#F8FAF9', // Safepay subtle tint
+    alignItems: 'center',
+    marginVertical: 10,
+    gap: 8,
+  },
+  safepayMockTitle: {
+    fontSize: 16,
+    fontFamily: Fonts.semiBold,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  safepayMockSubtitle: {
+    fontSize: 12,
+    fontFamily: Fonts.regular,
+    color: colors.gray,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
 });
