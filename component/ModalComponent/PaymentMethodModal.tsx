@@ -7,9 +7,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import React, { useEffect, useState } from "react";
+import { useToast } from "@/component/Toast/ToastProvider";
 import {
     ActivityIndicator,
-    Alert,
     Image,
     Modal,
     ScrollView,
@@ -58,7 +58,10 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   totalAmount,
 }) => {
   const { user } = useAuthContext();
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
+  const { show } = useToast();
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(
+    null
+  );
   const [currentStep, setCurrentStep] = useState<ModalStep>("select");
   const [isBNPLApproved, setIsBNPLApproved] = useState(false);
   const [isBNPLCheckLoading, setIsBNPLCheckLoading] = useState(true);
@@ -201,22 +204,22 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         if (result.type === "success") {
           // If the URL contains "cancel", it means user tapped Cancel & Return to merchant
           if (result.url.includes("payment-cancel")) {
-             Alert.alert("Checkout Cancelled", "You did not complete the Stripe transaction.");
+             console.log("Checkout Cancelled: You did not complete the Stripe transaction.");
           } else {
              // 5. Create Escrow transaction for success
              await StripeService.createEscrowTransaction(numericAmount, user?.uid || "guest", orderId, "Stripe Escrow");
 
-             Alert.alert("Payment Received", "Payment has been held in Escrow securely.");
+             // Avoid using Alert.alert since parent handles Toast
              onConfirm(selectedMethod, { mode: "stripe_real", orderId, trackerToken: orderId });
              resetModal();
           }
         } else if (result.type === "cancel") {
           // Handled manually dismissed browser
-          Alert.alert("Cancelled", "Checkout browser was closed.");
+          console.log("Cancelled: Checkout browser was closed.");
         }
       } catch (error) {
         console.error("Stripe Initialization Error", error);
-        Alert.alert("Checkout Failed", "Could not initialize Stripe session. Check your Stripe Secret Key.");
+        // Avoid Alert.alert
       } finally {
         setIsStripeLoading(false);
       }
@@ -310,7 +313,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         // For selfie, use camera
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert("Permission Required", "Camera permission is required for selfie capture");
+          show({ type: "error", text1: "Permission Required", text2: "Camera permission is required for selfie capture" });
           setIsUploadingImage(false);
           return;
         }
@@ -329,7 +332,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         // For CNIC, use gallery
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert("Permission Required", "Gallery permission is required to upload CNIC");
+          show({ type: "error", text1: "Permission Required", text2: "Gallery permission is required to upload CNIC" });
           setIsUploadingImage(false);
           return;
         }
@@ -351,7 +354,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
       }
     } catch (error) {
       console.error("Error picking image:", error);
-      Alert.alert("Error", "Failed to capture image. Please try again.");
+      show({ type: "error", text1: "Error", text2: "Failed to capture image. Please try again." });
     } finally {
       setIsUploadingImage(false);
     }
@@ -379,11 +382,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
               activeOpacity={isDisabled ? 1 : 0.7}
               onPress={() => {
                 if (isDisabled) {
-                  Alert.alert(
-                    "BNPL Not Approved",
-                    "Your Buy Now Pay Later application has not been approved yet. Please apply for BNPL in your profile settings or wait for admin approval.",
-                    [{ text: "OK" }]
-                  );
+                  show({ type: "warning", text1: "BNPL Not Approved", text2: "Your Buy Now Pay Later application has not been approved yet." });
                   return;
                 }
                 handleMethodSelect(option.id);

@@ -4,11 +4,14 @@ import FeedbackComplaintService, { Complaint } from "@/services/FeedbackComplain
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React, { useEffect, useState } from "react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { db } from "@/config/firebase";
 
 export default function DashboardLayout() {
   const { user } = useAuthContext();
   const [complaintsBadge, setComplaintsBadge] = useState(0);
   const [pendingVerificationsBadge, setPendingVerificationsBadge] = useState(0);
+  const [pendingEscrowBadge, setPendingEscrowBadge] = useState(0);
 
   // Listen for pending complaints
   useEffect(() => {
@@ -43,6 +46,21 @@ export default function DashboardLayout() {
     return () => unsubscribe();
   }, []);
 
+  // Listen for Escrow transactions pending release
+  useEffect(() => {
+    const q = query(
+      collection(db, "escrow_transactions"),
+      where("status", "==", "pending_release")
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setPendingEscrowBadge(snapshot.size);
+    }, (error) => {
+      console.warn("Escrow badge listener error:", error);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   // Define tabs for CustomTabBar
   const adminTabs = [
     {
@@ -67,9 +85,10 @@ export default function DashboardLayout() {
     },
     {
       name: "payments",
-      label: "Escrow",
+      label: "Earnings",
       icon: "wallet-outline" as keyof typeof Ionicons.glyphMap,
       iconFilled: "wallet" as keyof typeof Ionicons.glyphMap,
+      badge: pendingEscrowBadge > 0 ? pendingEscrowBadge : undefined,
     },
     {
       name: "settings",

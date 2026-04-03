@@ -7,6 +7,7 @@ export interface EscrowTransaction {
   id: string;
   amount: number;
   commission: number;
+  commission_amount?: number;
   release_amount: number;
   currency: string;
   status: "pending_release" | "completed" | "refunded";
@@ -77,10 +78,11 @@ class StripeService {
       const baseAmount = amount; // e.g. 5000
       const commissionAmount = baseAmount * 0.15; // 15% charge
       const releaseAmount = baseAmount - commissionAmount; // Amount to give provider later
-      
+
       const transactionData = {
         amount: baseAmount,
-        commission: commissionAmount,
+        commission: 15, // Fixed percentage
+        commission_amount: commissionAmount,
         release_amount: releaseAmount,
         currency: "PKR",
         status: "pending_release",
