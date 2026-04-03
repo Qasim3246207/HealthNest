@@ -68,7 +68,11 @@ const homeSamplingSchema = bookingSchema.concat(
 const LabBookingForm = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { labName, selectedServices, labId } = params;
+  const { labName, selectedServices, labId, homeCollection } = params;
+  const isHomeCollectionEnabled =
+    homeCollection === undefined
+      ? true
+      : String(homeCollection).toLowerCase() === "true";
   const { user } = useAuthContext();
 
   const services = selectedServices
@@ -106,6 +110,12 @@ const LabBookingForm = () => {
       }),
     ]).start();
   }, []);
+
+  useEffect(() => {
+    if (!isHomeCollectionEnabled && selectedTestType === "Home") {
+      setSelectedTestType("Lab");
+    }
+  }, [isHomeCollectionEnabled, selectedTestType]);
 
   // Calculate total amount
   const totalAmount =
@@ -382,7 +392,7 @@ const LabBookingForm = () => {
                     selectedTestType === "Lab" && styles.testTypeButtonActive,
                   ]}
                 >
-                  <Text style={styles.testTypeIcon}>🏥</Text>
+                  <Text style={styles.testTypeIcon}>🧪</Text>
                   <Text
                     style={[
                       styles.testTypeText,
@@ -394,26 +404,28 @@ const LabBookingForm = () => {
                   <Text style={styles.testTypeDesc}>Go to lab center</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  onPress={() => setSelectedTestType("Home")}
-                  style={[
-                    styles.testTypeButton,
-                    selectedTestType === "Home" && styles.testTypeButtonActive,
-                  ]}
-                >
-                  <Text style={styles.testTypeIcon}>🏠</Text>
-                  <Text
+                {isHomeCollectionEnabled && (
+                  <TouchableOpacity
+                    onPress={() => setSelectedTestType("Home")}
                     style={[
-                      styles.testTypeText,
-                      selectedTestType === "Home" && styles.testTypeTextActive,
+                      styles.testTypeButton,
+                      selectedTestType === "Home" && styles.testTypeButtonActive,
                     ]}
                   >
-                    Home Collection
-                  </Text>
-                  <Text style={styles.testTypeDesc}>
-                    We come to you (+Rs. 500)
-                  </Text>
-                </TouchableOpacity>
+                    <Text style={styles.testTypeIcon}>🏠</Text>
+                    <Text
+                      style={[
+                        styles.testTypeText,
+                        selectedTestType === "Home" && styles.testTypeTextActive,
+                      ]}
+                    >
+                      Home Collection
+                    </Text>
+                    <Text style={styles.testTypeDesc}>
+                      We come to you (+Rs. 500)
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
@@ -687,13 +699,15 @@ const LabBookingForm = () => {
           </ScrollView>
 
           {/* Bottom Button */}
-          <View style={styles.bottomContainer}>
-            <AppButton
-              title="Confirm Booking"
-              onPress={formik.handleSubmit}
-              disabled={!isFormValid()}
-            />
-          </View>
+          {selectedTestType !== "Home" && (
+            <View style={styles.bottomContainer}>
+              <AppButton
+                title="Confirm Booking"
+                onPress={formik.handleSubmit}
+                disabled={!isFormValid()}
+              />
+            </View>
+          )}
 
           <DateTimePickerModal
             isVisible={isDatePickerVisible}

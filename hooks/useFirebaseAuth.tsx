@@ -18,6 +18,7 @@ import {
     signOut,
 } from "firebase/auth";
 import {
+    addDoc,
     collection,
   deleteDoc,
     doc,
@@ -51,6 +52,8 @@ export interface UserProfile {
   additionalInfo?: AdditionalInfo;
   dateOfBirth?: string;
   emailVerified?: boolean;
+  deliveryBoyType?: "medicine_delivery" | "home_sampling";
+  approvalStatus?: "pending" | "approved" | "rejected";
 }
 
 // Additional role-specific info (lightweight definitions used across the app)
@@ -212,6 +215,8 @@ const normalizeRole = (r?: string) => {
     "Medicine Delivery": "delivery",
     "Medicine delivery": "delivery",
     Delivery: "delivery",
+    "Delivery Boy": "delivery",
+    "Delivery boy": "delivery",
     delivery: "delivery",
     "Home Sampling": "home_sampling",
     "Home sampling": "home_sampling",
@@ -425,6 +430,7 @@ export const AuthProvider = ({ children }: any) => {
     role: string;
     dateOfBirth: string;
     phoneNumber: string;
+    deliveryBoyType?: "medicine_delivery" | "home_sampling";
     homeSamplingData?: {
       qualification: string;
       experience: string;
@@ -448,6 +454,8 @@ export const AuthProvider = ({ children }: any) => {
         "Medicine Delivery": "delivery",
         "Medicine delivery": "delivery",
         Delivery: "delivery",
+        "Delivery Boy": "delivery",
+        "Delivery boy": "delivery",
         delivery: "delivery",
         "Home Sampling": "home_sampling",
         "Home sampling": "home_sampling",
@@ -476,6 +484,7 @@ export const AuthProvider = ({ children }: any) => {
         firstname: values.firstname,
         lastname: values.lastname,
         role: mapRoleToInternal(values.role),
+        deliveryBoyType: values.deliveryBoyType || undefined,
         phoneNumber: values.phoneNumber,
         dateOfBirth: values.dateOfBirth,
         createdAt: new Date().toISOString(),
@@ -502,6 +511,7 @@ export const AuthProvider = ({ children }: any) => {
         password: values.password,
         uid: userCredential.user.uid,
         role: values.role,
+        deliveryBoyType: values.deliveryBoyType,
         firstname: values.firstname,
         lastname: values.lastname,
         phoneNumber: values.phoneNumber,
@@ -542,6 +552,31 @@ export const AuthProvider = ({ children }: any) => {
       await signInWithEmailAndPassword(auth, values.email, values.password);
 
       const profile = await getUserProfile();
+
+      const needsApproval =
+        profile &&
+        (profile.role === "nurse" ||
+          (profile.role === "delivery" &&
+            profile.deliveryBoyType === "home_sampling"));
+
+      if (
+        needsApproval &&
+        profile?.profileCompleted &&
+        profile?.approvalStatus !== "approved"
+      ) {
+        await signOut(auth);
+        setUser(null);
+        toast.show({
+          type: "warning",
+          text1: "Approval Pending",
+          text2:
+            profile?.approvalStatus === "rejected"
+              ? "Your request was rejected. Please contact admin support."
+              : "Your account is under admin review. Please wait for approval.",
+        } as any);
+        return { success: false };
+      }
+
       setUser(profile);
 
       // Toast displayed by callers (UI) to avoid duplicate messages
@@ -900,19 +935,49 @@ export const AuthProvider = ({ children }: any) => {
       }
 
       const userDocRef = doc(db, profileCollection, uid);
+
+      const isNurse = user?.role === "nurse";
+      const isHomeSamplingDelivery =
+        user?.role === "delivery" && user?.deliveryBoyType === "home_sampling";
+      const requiresApproval = isNurse || isHomeSamplingDelivery;
+
       await setDoc(
         userDocRef,
         {
           additionalInfo: info,
           profileCompleted: true,
+          approvalStatus: requiresApproval ? "pending" : "approved",
           updatedAt: new Date().toISOString(),
         },
         { merge: true },
       );
 
+      if (requiresApproval) {
+        await addDoc(collection(db, "providerApprovalRequests"), {
+          userId: uid,
+          userName:
+            `${user?.firstname || ""} ${user?.lastname || ""}`.trim() ||
+            "Provider",
+          userEmail: user?.email || auth.currentUser?.email || "",
+          role: user?.role,
+          deliveryBoyType: user?.deliveryBoyType || null,
+          status: "pending",
+          additionalInfo: info,
+          submittedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
       // Update local state
       setUser((prev) =>
-        prev ? { ...prev, additionalInfo: info, profileCompleted: true } : prev,
+        prev
+          ? {
+              ...prev,
+              additionalInfo: info,
+              profileCompleted: true,
+              approvalStatus: requiresApproval ? "pending" : "approved",
+            }
+          : prev,
       );
     } catch (e) {
       console.error("saveAdditionalInfo error:", e);
@@ -1072,6 +1137,8 @@ export const AuthProvider = ({ children }: any) => {
                     "Medicine Delivery": "delivery",
                     "Medicine delivery": "delivery",
                     Delivery: "delivery",
+                    "Delivery Boy": "delivery",
+                    "Delivery boy": "delivery",
                     delivery: "delivery",
                     "Home Sampling": "home_sampling",
                     "Home sampling": "home_sampling",
@@ -1093,10 +1160,12 @@ export const AuthProvider = ({ children }: any) => {
                   firstname: pendingUser.firstname,
                   lastname: pendingUser.lastname,
                   role: normalizedRole,
+                  deliveryBoyType: pendingUser.deliveryBoyType || undefined,
                   phoneNumber: pendingUser.phoneNumber,
                   dateOfBirth: pendingUser.dateOfBirth,
                   emailVerified: true,
                   profileCompleted: isHomeSamplingComplete ? true : false,
+                  approvalStatus: "approved",
                   createdAt: new Date().toISOString(),
                 };
 

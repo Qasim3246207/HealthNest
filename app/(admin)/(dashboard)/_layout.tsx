@@ -8,10 +8,10 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/config/firebase";
 
 export default function DashboardLayout() {
-  const { user } = useAuthContext();
   const [complaintsBadge, setComplaintsBadge] = useState(0);
   const [pendingVerificationsBadge, setPendingVerificationsBadge] = useState(0);
   const [pendingEscrowBadge, setPendingEscrowBadge] = useState(0);
+  const [pendingApprovalBadge, setPendingApprovalBadge] = useState(0);
 
   // Listen for pending complaints
   useEffect(() => {
@@ -61,6 +61,26 @@ export default function DashboardLayout() {
     return () => unsubscribe();
   }, []);
 
+  // Listen for pending provider approval requests
+  useEffect(() => {
+    const approvalsQuery = query(
+      collection(db, "providerApprovalRequests"),
+      where("status", "==", "pending"),
+    );
+
+    const unsubscribe = onSnapshot(
+      approvalsQuery,
+      (snapshot) => {
+        setPendingApprovalBadge(snapshot.size);
+      },
+      (error) => {
+        console.warn("Approvals badge listener error:", error);
+      },
+    );
+
+    return () => unsubscribe();
+  }, []);
+
   // Define tabs for CustomTabBar
   const adminTabs = [
     {
@@ -75,6 +95,7 @@ export default function DashboardLayout() {
       label: "Users",
       icon: "people-outline" as keyof typeof Ionicons.glyphMap,
       iconFilled: "people" as keyof typeof Ionicons.glyphMap,
+      badge: pendingApprovalBadge > 0 ? pendingApprovalBadge : undefined,
     },
     {
       name: "complaints",

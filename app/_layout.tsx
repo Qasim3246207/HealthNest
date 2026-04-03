@@ -62,6 +62,8 @@ function InnerLayout() {
       Delivery: "delivery",
       "Medicine Delivery": "delivery",
       "Medicine delivery": "delivery",
+      "Delivery Boy": "delivery",
+      "Delivery boy": "delivery",
       home_sampling: "home_sampling",
       "Home Sampling": "home_sampling",
       "Home sampling": "home_sampling",
@@ -251,6 +253,21 @@ function InnerLayout() {
 
       // Otherwise redirect to login
       safeNavigate("/(auth)");
+      return;
+    }
+
+    const requiresApproval =
+      role === "nurse" ||
+      (role === "delivery" && user?.deliveryBoyType === "home_sampling");
+
+    if (
+      requiresApproval &&
+      user?.profileCompleted &&
+      user?.approvalStatus !== "approved"
+    ) {
+      if (currentGroup !== "(auth)") {
+        safeNavigate("/(auth)");
+      }
       return;
     }
 

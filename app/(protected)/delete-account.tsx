@@ -1,4 +1,5 @@
 import DeleteAccountModal from "@/component/ModalComponent/DeleteAccountModal";
+import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,7 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
   Animated,
   ScrollView,
   StatusBar,
@@ -19,6 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const DeleteAccount = () => {
   const router = useRouter();
+  const toast = useToast();
   const { deleteCurrentAccount } = useAuthContext();
   const [showModal, setShowModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -64,13 +66,20 @@ const DeleteAccount = () => {
     setIsDeleting(true);
     try {
       await deleteCurrentAccount();
-      Alert.alert("Account deleted", "Your account has been permanently deleted.");
+      toast.show({
+        type: "success",
+        text1: "Account Deleted",
+        text2: "Your account has been permanently deleted.",
+      });
       router.replace("/(auth)");
     } catch (error: any) {
-      Alert.alert(
-        "Delete failed",
-        error?.message || "Unable to delete account right now. Please try again.",
-      );
+      toast.show({
+        type: "error",
+        text1: "Delete Failed",
+        text2:
+          error?.message ||
+          "Unable to delete account right now. Please try again.",
+      });
     } finally {
       setIsDeleting(false);
     }
@@ -141,8 +150,17 @@ const DeleteAccount = () => {
               onPress={openModal}
               disabled={isDeleting}
             >
-              <Ionicons name="trash" size={20} color={colors.white} />
-              <Text style={styles.deleteButtonText}>Delete My Account</Text>
+              {isDeleting ? (
+                <>
+                  <ActivityIndicator size="small" color={colors.white} />
+                  <Text style={styles.deleteButtonText}>Deleting...</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="trash" size={20} color={colors.white} />
+                  <Text style={styles.deleteButtonText}>Delete My Account</Text>
+                </>
+              )}
             </TouchableOpacity>
           </ScrollView>
         </Animated.View>

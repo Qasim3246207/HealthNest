@@ -18,11 +18,11 @@ export default function Earnings() {
   const fetchEarnings = async () => {
     if (!user) return;
     try {
-      if (!refreshing) setLoading(true);
+      setLoading(true);
       const data = await StripeService.getEscrowTransactionsByUser(user.uid);
       setTransactions(data);
-    } catch (error) {
-      console.error("Error fetching earnings:", error);
+    } catch (e) {
+      console.log(e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -34,11 +34,11 @@ export default function Earnings() {
   }, [user]);
 
   const totalEarnings = transactions
-    .filter(t => t.status === "released")
+    .filter(t => t.status === "completed")
     .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
   const pendingEarnings = transactions
-    .filter(t => t.status === "held")
+    .filter(t => t.status === "pending_release")
     .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
   const renderItem = ({ item }: { item: any }) => (
@@ -46,7 +46,7 @@ export default function Earnings() {
       <View style={styles.txnHeader}>
         <Text style={styles.txnTitle}>{item.entityType ? item.entityType.toUpperCase() : ""}</Text>
         <Text style={[styles.txnStatus,
-            item.status === 'released' ? styles.statusSuccess : styles.statusWarning
+            item.status === 'completed' ? styles.statusSuccess : styles.statusWarning
         ]}>
           {item.status ? item.status.toUpperCase() : ""}
         </Text>

@@ -120,6 +120,7 @@ const LabProfile = () => {
         labId: lab.id,
         labName: lab.name,
         labImage: lab.image,
+        homeCollection: lab.homeCollection.toString(),
       },
     });
   };
