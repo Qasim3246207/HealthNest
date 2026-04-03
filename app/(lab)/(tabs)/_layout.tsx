@@ -1,8 +1,25 @@
-import CustomTabBar from '@/component/CustomTabBar';
-import { Tabs } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from "react";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import { Tabs } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, sizes } from "@/constant/theme";
+import CustomTabBar from "@/component/CustomTabBar";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 
 export default function LabTabsLayout() {
+  const { user } = useAuthContext();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    const unsubscribe = LabTestService.listenToLabTestRequests(user.uid, (data) => {
+      const pCount = data.filter(d => d.status === "pending").length;
+      setPendingCount(pCount);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
   // Tab configuration for custom tab bar
   const tabs = [
     { name: "index", label: "Home", icon: "home-outline" as const, iconFilled: "home" as const },
@@ -19,7 +36,16 @@ export default function LabTabsLayout() {
       }}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="test-requests" />
+      <Tabs.Screen
+        name="test-requests"
+        options={{
+          title: "Requests",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="flask-outline" size={size} color={color} />
+          ),
+          tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
+        }}
+      />
       <Tabs.Screen name="reports" />
       <Tabs.Screen name="profile" />
     </Tabs>

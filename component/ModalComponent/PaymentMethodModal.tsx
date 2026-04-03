@@ -47,6 +47,8 @@ interface PaymentMethodModalProps {
   onClose: () => void;
   onConfirm: (paymentMethod: PaymentMethod, paymentDetails?: any) => void;
   totalAmount: string;
+  providerId?: string; // Optional provider ID to receive funds
+  providerName?: string; // Optional provider name for display
 }
 
 type ModalStep = "select" | "stripe_webview" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
@@ -56,6 +58,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   onClose,
   onConfirm,
   totalAmount,
+  providerId,
+  providerName,
 }) => {
   const { user } = useAuthContext();
   const { show } = useToast();
@@ -207,7 +211,14 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
              console.log("Checkout Cancelled: You did not complete the Stripe transaction.");
           } else {
              // 5. Create Escrow transaction for success
-             await StripeService.createEscrowTransaction(numericAmount, user?.uid || "guest", orderId, "Stripe Escrow");
+             await StripeService.createEscrowTransaction({
+                  amount: numericAmount.toString(), 
+                  userId: user?.uid || "guest", 
+                  appointmentId: orderId, 
+                  customDescription: "Stripe Escrow",
+                  receiverId: providerId,
+                  providerName
+               });
 
              // Avoid using Alert.alert since parent handles Toast
              onConfirm(selectedMethod, { mode: "stripe_real", orderId, trackerToken: orderId });

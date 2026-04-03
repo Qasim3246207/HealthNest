@@ -203,6 +203,13 @@ const LabProfile = () => {
                 />
 
                 <ProfileOptions
+                  leftIcon={<Ionicons name="wallet-outline" size={22} color={colors.primary} />}
+                  title="Earnings & Balance"
+                  description="Track patient payments and escrow releases"
+                  onPress={() => router.push("/(protected)/earnings")}
+                />
+
+                <ProfileOptions
                   leftIcon={<Ionicons name="trash-outline" size={22} color={colors.danger} />}
                   title="Delete Account"
                   description="Permanently remove your account"

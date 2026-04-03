@@ -4,6 +4,7 @@ import {
     collection,
     doc,
     getDocs,
+    getDoc,
     onSnapshot,
     query,
     Timestamp,
@@ -62,11 +63,11 @@ class LabTestService {
 
   // Create a new test request (Patient booking a test)
   async createTestRequest(
-    data: Omit<LabTestRequest, "id" | "createdAt" | "updatedAt" | "status">
+    request: Omit<LabTestRequest, "id" | "status" | "createdAt" | "updatedAt">
   ): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, this.collectionName), {
-        ...data,
+        ...request,
         status: "pending",
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
@@ -74,22 +75,36 @@ class LabTestService {
 
       // Notify the lab
       await NotificationService.createNotification(
-        data.labId,
+        request.labId,
         "order",
         "New Test Request",
-        `${data.userName} has requested ${data.testType}`,
+        `${request.userName} has requested ${request.testType}`,
         {
           testRequestId: docRef.id,
-          userId: data.userId,
-          userName: data.userName,
-          testType: data.testType,
-          collectionType: data.collectionType,
+          userId: request.userId,
+          userName: request.userName,
+          testType: request.testType,
+          collectionType: request.collectionType,
         }
       );
 
       return docRef.id;
     } catch (error) {
       console.error("Error creating test request:", error);
+      throw error;
+    }
+  }
+
+  async getTestRequestById(id: string): Promise<LabTestRequest> {
+    try {
+      const docRef = doc(db, this.collectionName, id);
+      const docSnap = await getDoc(docRef);
+      if (!docSnap.exists()) {
+        throw new Error("Test request not found");
+      }
+      return { id: docSnap.id, ...docSnap.data() } as LabTestRequest;
+    } catch (error) {
+      console.error("Error fetching test request by id:", error);
       throw error;
     }
   }
@@ -231,7 +246,7 @@ class LabTestService {
         ...(doc.data() as Omit<LabTestRequest, "id">),
       }));
     } catch (error) {
-      console.error("Error getting lab test requests:", error);
+      console.error("Error fetching lab test requests:", error);
       throw error;
     }
   }

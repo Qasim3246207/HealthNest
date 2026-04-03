@@ -1,11 +1,3 @@
-import AppButton from "@/component/AppButton";
-import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
-import QuickActionButton from "@/component/QuickActionButton";
-import { useToast } from "@/component/Toast/ToastProvider";
-import { colors, Fonts, sizes } from "@/constant/theme";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -14,35 +6,42 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
+  ActivityIndicator
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-type TestStatus = "New" | "Confirmed" | "Sample Collected" | "Processing" | "Report Ready" | "Sent";
-
-interface TestDetail {
-  id: string;
-  patientName: string;
-  patientPhone: string;
-  patientEmail: string;
-  testType: string;
-  sampleType: string;
-  collectionType: "Home Sampling" | "Lab Visit";
-  scheduledDate: string;
-  scheduledTime: string;
-  priority: "Normal" | "Urgent" | "Critical";
-  status: TestStatus;
-  address?: string;
-  doctor?: string;
-  notes?: string;
-  reportId?: string;
-}
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, Fonts, sizes } from "@/constant/theme";
+import AppButton from "@/component/AppButton";
+import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
+import { useToast } from "@/component/Toast/ToastProvider";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 
 const TestDetailScreen = () => {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const toast = useToast();
 
-  // Animation refs
+  const [loading, setLoading] = useState(true);
+  const [testDetail, setTestDetail] = useState<LabTestRequest | null>(null);
+
+  useEffect(() => {
+    if (!id || typeof id !== "string") return;
+
+    setLoading(true);
+    LabTestService.getTestRequestById(id)
+      .then((data: LabTestRequest) => {
+        setTestDetail(data);
+        setLoading(false);
+      })
+      .catch((e: any) => {
+        console.error("Failed to load test request", e);
+        toast.error("Failed to load test request");
+        setLoading(false);
+      });
+  }, [id]);
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
@@ -59,372 +58,313 @@ const TestDetailScreen = () => {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
 
-  // Modal state
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
 
-  // Mock data - in real app, fetch based on id
-  const [testDetail, setTestDetail] = useState<TestDetail>({
-    id: id as string,
-    patientName: "Ahmed Hassan",
-    patientPhone: "+92 300 1234567",
-    patientEmail: "ahmed@example.com",
-    testType: "Complete Blood Count (CBC)",
-    sampleType: "Blood",
-    collectionType: "Home Sampling",
-    scheduledDate: "Today",
-    scheduledTime: "10:30 AM",
-    priority: "Urgent",
-    status: "New",
-    address: "House 123, Block B, DHA Phase 5, Karachi",
-    doctor: "Dr. Amir Khan",
-    notes: "Patient is diabetic, fasting sample required",
-  });
+  const statusFlow = ["pending", "processing", "completed"];
 
-  const statusFlow: TestStatus[] = [
-    "New",
-    "Confirmed",
-    "Sample Collected",
-    "Processing",
-    "Report Ready",
-    "Sent",
-  ];
-
-  const getStatusColor = (status: TestStatus) => {
+  const getStatusColor = (status: string) => {
     switch (status) {
-      case "New": return colors.primary;
-      case "Confirmed": return "#00BCD4";
-      case "Sample Collected": return "#FF9800";
-      case "Processing": return "#9C27B0";
-      case "Report Ready": return colors.primary;
-      case "Sent": return colors.gray;
-      default: return colors.gray;
+      case "pending":
+        return colors.primary;
+      case "processing":
+        return "#FF9800";
+      case "completed":
+        return "#4CAF50";
+      default:
+        return colors.gray;
     }
   };
 
-  const getNextStatus = (): TestStatus | null => {
-    const currentIndex = statusFlow.indexOf(testDetail.status);
-    if (currentIndex < statusFlow.length - 1) {
-      return statusFlow[currentIndex + 1];
-    }
-    return null;
-  };
-
-  const getNextActionLabel = () => {
-    switch (testDetail.status) {
-      case "New": return "Confirm Request";
-      case "Confirmed": return "Mark Sample Collected";
-      case "Sample Collected": return "Start Processing";
-      case "Processing": return "Mark Report Ready";
-      case "Report Ready": return "Send to Patient";
-      default: return null;
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "pending":
+        return "time-outline";
+      case "processing":
+        return "flask-outline";
+      case "completed":
+        return "checkmark-circle-outline";
+      default:
+        return "help-circle-outline";
     }
   };
 
-  const handleUpdateStatus = () => {
-    setShowConfirmModal(true);
+  const handleStatusChange = async (newStatus: string) => {
+    if (!id || typeof id !== "string" || !testDetail) return;
+    try {
+      if (newStatus === "completed") {
+         await LabTestService.updateTestRequestStatus(
+           id,
+           newStatus as any,
+           testDetail,
+           {
+              reportUrl: "https://example.com/dummy-report.pdf", // Dummy report url
+              reportNotes: "Test successfully completed."
+           }
+         );
+      } else {
+         await LabTestService.updateTestRequestStatus(id, newStatus as any, testDetail);
+      }
+
+      setTestDetail((prev) =>
+        prev ? { ...prev, status: newStatus as any } : null
+      );
+      toast.success(`Status updated to ${newStatus}`);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update status");
+    }
   };
 
-  const confirmStatusUpdate = () => {
-    const nextStatus = getNextStatus();
-    if (!nextStatus) return;
-
-    const actionMessages: Record<string, string> = {
-      Confirmed: "Request confirmed. Patient will be notified.",
-      "Sample Collected": "Sample marked as collected.",
-      Processing: "Test is now being processed.",
-      "Report Ready": "Report is ready for review.",
-      Sent: "Report sent to patient successfully!",
-    };
-
-    setTestDetail({ ...testDetail, status: nextStatus });
+  const handleComplete = () => {
+    handleStatusChange("completed");
     setShowConfirmModal(false);
-    setSuccessMessage(actionMessages[nextStatus]);
-    setShowSuccessModal(true);
   };
 
-  const toast = useToast();
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
 
-  const handleCall = () => {
-    toast.info(`Calling ${testDetail.patientPhone}`);
-  };
-
-  const handleNavigate = () => {
-    toast.info("Opening maps for navigation...");
-  };
+  if (!testDetail) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <Text style={{ fontFamily: Fonts.medium, fontSize: 18 }}>
+          Test not found.
+        </Text>
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.mainContainer}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F5F7FA" />
 
-      <LinearGradient
-        colors={[colors.primary, '#00D68F']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerGradient}
-      >
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.white} />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Test Details</Text>
-            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(testDetail.status) }]}>
-              <Text style={styles.statusBadgeText}>{testDetail.status}</Text>
-            </View>
-          </View>
-          <View style={styles.headerIcon}>
-            <Ionicons name="flask" size={24} color="rgba(255,255,255,0.9)" />
-          </View>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
+          <Ionicons name="arrow-back" size={24} color="#1F2937" />
+        </TouchableOpacity>
+        <View style={styles.headerTitleContainer}>
+          <Text style={styles.headerTitle}>Test Details</Text>
+          <Text style={styles.headerSubtitle}>
+            ID: {testDetail.id?.substring(0, 8)}
+          </Text>
         </View>
-      </LinearGradient>
+        <TouchableOpacity style={styles.headerAction}>
+          <Ionicons name="ellipsis-vertical" size={24} color="#1F2937" />
+        </TouchableOpacity>
+      </View>
 
-      <SafeAreaView edges={["bottom"]} style={styles.contentContainer}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentDiv}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View
           style={{
-            flex: 1,
             opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
+            transform: [{ translateY: slideAnim }],
           }}
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Status Progress */}
-            <View style={styles.statusCard}>
-              <Text style={styles.sectionTitle}>Status Progress</Text>
-              <View style={styles.statusFlow}>
-                {statusFlow.map((status, index) => {
-                  const isCompleted = statusFlow.indexOf(testDetail.status) >= index;
-                  const isCurrent = testDetail.status === status;
-                  return (
-                    <View key={status} style={styles.statusStep}>
+          {/* Main Info Card */}
+          <View style={styles.mainInfoCard}>
+            <View style={styles.patientInfoRow}>
+              <View style={styles.avatarContainer}>
+                <Ionicons name="person" size={32} color={colors.white} />
+              </View>
+              <View style={styles.patientDetails}>
+                <Text style={styles.patientName}>{testDetail.userName}</Text>
+                <Text style={styles.testTypeName}>
+                  {testDetail.tests.join(", ")}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: `${getStatusColor(testDetail.status)}15` },
+                ]}
+              >
+                <Ionicons
+                  name={getStatusIcon(testDetail.status) as any}
+                  size={14}
+                  color={getStatusColor(testDetail.status)}
+                  style={{ marginRight: 4 }}
+                />
+                <Text
+                  style={[
+                    styles.statusText,
+                    { color: getStatusColor(testDetail.status) },
+                  ]}
+                >
+                  {testDetail.status ? testDetail.status.toUpperCase() : "PENDING"}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Schedule Info */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Schedule & Appointment</Text>
+
+            <View style={styles.scheduleGrid}>
+              <View style={styles.scheduleItem}>
+                <View style={styles.scheduleIconBg}>
+                  <Ionicons name="calendar" size={20} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={styles.scheduleLabel}>Date</Text>
+                  <Text style={styles.scheduleValue}>
+                    {testDetail.scheduledDate}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.scheduleItem}>
+                <View
+                  style={[
+                    styles.scheduleIconBg,
+                    { backgroundColor: "#FFF3E0" },
+                  ]}
+                >
+                  <Ionicons name="time" size={20} color="#FF9800" />
+                </View>
+                <View>
+                  <Text style={styles.scheduleLabel}>Time</Text>
+                  <Text style={styles.scheduleValue}>
+                    {testDetail.scheduledTime}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {testDetail.address ? (
+              <View style={styles.addressContainer}>
+                <Ionicons name="location" size={20} color={colors.gray} />
+                <Text style={styles.addressText}>{testDetail.address}</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Status Tracker */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Status Tracking</Text>
+            <View style={styles.trackerContainer}>
+              {statusFlow.map((s, index) => {
+                const isActive = testDetail.status === s;
+                const isPast = statusFlow.indexOf(testDetail.status) >= index;
+
+                return (
+                  <View key={s} style={styles.trackerStep}>
+                    <View style={styles.trackerIconContainer}>
                       <View
                         style={[
-                          styles.statusDot,
-                          isCompleted && { backgroundColor: colors.primary },
-                          isCurrent && styles.currentDot,
+                          styles.trackerDot,
+                          isActive && styles.trackerDotActive,
+                          isPast && styles.trackerDotPast,
                         ]}
                       >
-                        {isCompleted && !isCurrent && (
-                          <Ionicons name="checkmark" size={12} color={colors.white} />
+                        {isPast && (
+                          <Ionicons
+                            name="checkmark"
+                            size={14}
+                            color={colors.white}
+                          />
                         )}
                       </View>
-                      <Text
-                        style={[
-                          styles.statusLabel,
-                          isCompleted && { color: colors.primary },
-                          isCurrent && { fontFamily: Fonts.bold },
-                        ]}
-                      >
-                        {status}
-                      </Text>
                       {index < statusFlow.length - 1 && (
                         <View
                           style={[
-                            styles.statusLine,
-                            isCompleted && { backgroundColor: colors.primary },
+                            styles.trackerLine,
+                            isPast && styles.trackerLinePast,
                           ]}
                         />
                       )}
                     </View>
-                  );
-                })}
-              </View>
+                    <View style={styles.trackerTextContainer}>
+                      <Text
+                        style={[
+                          styles.trackerTitle,
+                          isActive && styles.trackerTitleActive,
+                          isPast && styles.trackerTitlePast,
+                        ]}
+                      >
+                        {s.charAt(0).toUpperCase() + s.slice(1)}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-
-            {/* Patient Info */}
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.sectionTitle}>Patient Information</Text>
-                <View
-                  style={[
-                    styles.priorityBadge,
-                    { backgroundColor: testDetail.priority === "Urgent" ? "#F44336" + "15" : colors.primary + "15" },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.priorityText,
-                      { color: testDetail.priority === "Urgent" ? "#F44336" : colors.primary },
-                    ]}
-                  >
-                    {testDetail.priority}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.patientRow}>
-                <View style={styles.avatarLarge}>
-                  <Ionicons name="person" size={28} color={colors.white} />
-                </View>
-                <View style={styles.patientDetails}>
-                  <Text style={styles.patientName}>{testDetail.patientName}</Text>
-                  <Text style={styles.patientContact}>{testDetail.patientPhone}</Text>
-                  <Text style={styles.patientContact}>{testDetail.patientEmail}</Text>
-                </View>
-              </View>
-
-              {/* Quick Actions */}
-              <View style={styles.quickActions}>
-                <QuickActionButton
-                  icon="call"
-                  label="Call"
-                  onPress={handleCall}
-                />
-                <QuickActionButton
-                  icon="chatbubble"
-                  label="Message"
-                  onPress={() => toast.info("Opening messaging...")}
-                />
-                {testDetail.collectionType === "Home Sampling" && (
-                  <QuickActionButton
-                    icon="navigate"
-                    label="Navigate"
-                    onPress={handleNavigate}
-                  />
-                )}
-              </View>
-            </View>
-
-            {/* Collection Details */}
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Collection Details</Text>
-
-              <View style={styles.collectionTypeRow}>
-                <View
-                  style={[
-                    styles.collectionBadge,
-                    {
-                      backgroundColor:
-                        testDetail.collectionType === "Home Sampling" ? colors.primary : "#9C27B0",
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={testDetail.collectionType === "Home Sampling" ? "home" : "business"}
-                    size={20}
-                    color={colors.white}
-                  />
-                </View>
-                <View>
-                  <Text style={styles.collectionType}>{testDetail.collectionType}</Text>
-                  <Text style={styles.scheduleText}>
-                    {testDetail.scheduledDate} at {testDetail.scheduledTime}
-                  </Text>
-                </View>
-              </View>
-
-              {testDetail.address && (
-                <View style={styles.addressBox}>
-                  <Ionicons name="location" size={18} color={colors.primary} />
-                  <Text style={styles.addressText}>{testDetail.address}</Text>
-                </View>
-              )}
-            </View>
-
-            {/* Test Details */}
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Test Details</Text>
-
-              <View style={styles.detailRow}>
-                <Ionicons name="flask" size={18} color={colors.gray} />
-                <Text style={styles.detailLabel}>Test Type:</Text>
-                <Text style={styles.detailValue}>{testDetail.testType}</Text>
-              </View>
-
-              <View style={styles.detailRow}>
-                <Ionicons name="water" size={18} color={colors.gray} />
-                <Text style={styles.detailLabel}>Sample:</Text>
-                <Text style={styles.detailValue}>{testDetail.sampleType}</Text>
-              </View>
-
-              {testDetail.doctor && (
-                <View style={styles.detailRow}>
-                  <Ionicons name="medkit" size={18} color={colors.gray} />
-                  <Text style={styles.detailLabel}>Doctor:</Text>
-                  <Text style={styles.detailValue}>{testDetail.doctor}</Text>
-                </View>
-              )}
-
-              {testDetail.notes && (
-                <View style={styles.notesBox}>
-                  <Text style={styles.notesLabel}>Notes:</Text>
-                  <Text style={styles.notesText}>{testDetail.notes}</Text>
-                </View>
-              )}
-            </View>
-          </ScrollView>
-        </Animated.View>
-
-        {/* Bottom Action Button */}
-        {getNextActionLabel() && (
-          <View style={styles.bottomAction}>
-            <AppButton
-              title={getNextActionLabel()!}
-              onPress={handleUpdateStatus}
-              containerStyle={{
-                ...styles.actionButton,
-                backgroundColor: getStatusColor(getNextStatus()!),
-              }}
-            />
           </View>
-        )}
-      </SafeAreaView>
 
-      {/* Confirmation Modal */}
+          {/* Notes */}
+          {testDetail.notes && (
+             <View style={styles.card}>
+               <Text style={styles.sectionTitle}>Notes / Instructions</Text>
+               <View style={styles.notesContainer}>
+                 <Ionicons
+                   name="information-circle"
+                   size={20}
+                   color={colors.primary}
+                 />
+                 <Text style={styles.notesText}>{testDetail.notes}</Text>
+               </View>
+             </View>
+          )}
+
+          <View style={{ height: 40 }} />
+        </Animated.View>
+      </ScrollView>
+
+      {/* Action Footer */}
+      <View style={styles.footer}>
+        {testDetail.status === "pending" && (
+          <AppButton
+            title="Start Processing"
+            onPress={() => handleStatusChange("processing")}
+          />
+        )}
+
+        {testDetail.status === "processing" && (
+          <AppButton
+            title="Mark as Completed"
+            onPress={() => setShowConfirmModal(true)}
+          />
+        )}
+      </View>
+
       <ConfirmationModal
         visible={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
-        onConfirm={confirmStatusUpdate}
+        title="Complete Test Request"
+        message="This will mark the test as completed and trigger escrow release to your account. Are you sure?"
+        onConfirm={handleComplete}
         onCancel={() => setShowConfirmModal(false)}
-        title="Update Status"
-        message={`Are you sure you want to update status to "${getNextStatus()}"?`}
-        icon="swap-horizontal-outline"
-        type="info"
-        confirmText="Confirm"
-        cancelText="Cancel"
       />
-
-      {/* Success Modal */}
-      <ConfirmationModal
-        visible={showSuccessModal}
-        onClose={() => setShowSuccessModal(false)}
-        onConfirm={() => setShowSuccessModal(false)}
-        onCancel={() => setShowSuccessModal(false)}
-        title="Success!"
-        message={successMessage}
-        icon="checkmark-circle-outline"
-        type="success"
-        confirmText="OK"
-        showCancelButton={false}
-      />
-    </View>
+    </SafeAreaView>
   );
 };
 
-export default TestDetailScreen;
-
 const styles = StyleSheet.create({
-  mainContainer: {
+  safeArea: {
     flex: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: "#F5F7FA",
   },
-  headerGradient: {
-    paddingTop: 50,
-    paddingBottom: 25,
+  header: {
+    paddingTop: 40,
+    paddingBottom: 16,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-  },
-  headerContent: {
+    backgroundColor: "#FFFFFF",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -433,52 +373,42 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "rgba(0,0,0,0.1)",
     justifyContent: "center",
     alignItems: "center",
   },
-  headerCenter: {
+  headerTitleContainer: {
     flex: 1,
     alignItems: "center",
     marginHorizontal: 16,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontFamily: Fonts.bold,
-    color: colors.white,
-    marginBottom: 6,
+    color: "#1F2937",
+    marginBottom: 4,
   },
-  statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+  headerSubtitle: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#6B7280",
   },
-  statusBadgeText: {
-    fontSize: 12,
-    fontFamily: Fonts.semiBold,
-    color: colors.white,
-  },
-  headerIcon: {
+  headerAction: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "rgba(0,0,0,0.1)",
     justifyContent: "center",
     alignItems: "center",
   },
-  contentContainer: {
+  container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
-    marginTop: -20,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
   },
-  scrollContent: {
-    flexGrow: 1,
-    padding: sizes.paddingHorizontal,
+  contentDiv: {
+    padding: 16,
     paddingBottom: 100,
   },
-  statusCard: {
+  mainInfoCard: {
     backgroundColor: colors.white,
     borderRadius: 16,
     padding: 16,
@@ -489,43 +419,44 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
   },
-  statusFlow: {
+  patientInfoRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 16,
-  },
-  statusStep: {
     alignItems: "center",
-    flex: 1,
   },
-  statusDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "#E0E0E0",
+  avatarContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 6,
+    marginRight: 16,
   },
-  currentDot: {
-    borderWidth: 3,
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
+  patientDetails: {
+    flex: 1,
   },
-  statusLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.medium,
-    color: colors.gray,
-    textAlign: "center",
+  patientName: {
+    fontSize: 18,
+    fontFamily: Fonts.bold,
+    color: "#1F2937",
+    marginBottom: 4,
   },
-  statusLine: {
-    position: "absolute",
-    top: 11,
-    left: "60%",
-    right: "-40%",
-    height: 2,
-    backgroundColor: "#E0E0E0",
-    zIndex: -1,
+  testTypeName: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#6B7280",
+  },
+  statusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  statusText: {
+    fontSize: 12,
+    fontFamily: Fonts.semiBold,
+    color: colors.white,
   },
   card: {
     backgroundColor: colors.white,
@@ -538,151 +469,147 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
   },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
   sectionTitle: {
     fontSize: 16,
     fontFamily: Fonts.semiBold,
     color: colors.text,
+    marginBottom: 12,
   },
-  priorityBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+  scheduleGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
   },
-  priorityText: {
-    fontSize: 12,
-    fontFamily: Fonts.semiBold,
-  },
-  patientRow: {
+  scheduleItem: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
-  },
-  avatarLarge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 14,
-  },
-  patientDetails: {
     flex: 1,
+    marginRight: 12,
   },
-  patientName: {
-    fontSize: 18,
-    fontFamily: Fonts.bold,
-    color: colors.text,
-    marginBottom: 4,
-  },
-  patientContact: {
-    fontSize: 13,
-    fontFamily: Fonts.regular,
-    color: colors.gray,
-  },
-  quickActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  collectionTypeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-    gap: 12,
-  },
-  collectionBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  scheduleIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(0,123,255,0.1)",
     justifyContent: "center",
     alignItems: "center",
+    marginRight: 12,
   },
-  collectionType: {
-    fontSize: 15,
-    fontFamily: Fonts.semiBold,
-    color: colors.text,
+  scheduleLabel: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "#6B7280",
   },
-  scheduleText: {
-    fontSize: 13,
+  scheduleValue: {
+    fontSize: 14,
     fontFamily: Fonts.regular,
-    color: colors.gray,
-    marginTop: 2,
+    color: "#1F2937",
   },
-  addressBox: {
+  addressContainer: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: colors.background,
+    alignItems: "center",
+    backgroundColor: "rgba(0,123,255,0.05)",
     padding: 12,
     borderRadius: 10,
     marginTop: 12,
-    gap: 10,
   },
   addressText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: Fonts.regular,
-    color: colors.text,
+    color: "#1F2937",
+    marginLeft: 8,
     lineHeight: 20,
   },
-  detailRow: {
+  trackerContainer: {
     flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  trackerStep: {
     alignItems: "center",
-    marginTop: 10,
-    gap: 8,
-  },
-  detailLabel: {
-    fontSize: 13,
-    fontFamily: Fonts.medium,
-    color: colors.gray,
-  },
-  detailValue: {
     flex: 1,
-    fontSize: 13,
-    fontFamily: Fonts.regular,
-    color: colors.text,
   },
-  notesBox: {
-    backgroundColor: "#FFF3E0",
+  trackerIconContainer: {
+    alignItems: "center",
+    position: "relative",
+    width: "100%",
+  },
+  trackerDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#E0E0E0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
+    zIndex: 2,
+  },
+  trackerDotActive: {
+    backgroundColor: colors.primary,
+  },
+  trackerDotPast: {
+    backgroundColor: "#4CAF50",
+  },
+  trackerLine: {
+    position: "absolute",
+    top: 11,
+    left: "50%",
+    right: "-50%",
+    height: 2,
+    backgroundColor: "#E0E0E0",
+    zIndex: 1,
+  },
+  trackerLinePast: {
+    backgroundColor: "#4CAF50",
+  },
+  trackerTextContainer: {
+    alignItems: "center",
+    marginTop: 4,
+  },
+  trackerTitle: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "#9E9E9E",
+    textAlign: "center",
+  },
+  trackerTitleActive: {
+    color: colors.primary,
+    fontFamily: Fonts.bold,
+  },
+  trackerTitlePast: {
+    color: "#4CAF50",
+  },
+  notesContainer: {
+    flexDirection: "row",
+    backgroundColor: "#FFF9C4",
     padding: 12,
     borderRadius: 10,
-    marginTop: 14,
-  },
-  notesLabel: {
-    fontSize: 12,
-    fontFamily: Fonts.semiBold,
-    color: "#FF9800",
-    marginBottom: 4,
   },
   notesText: {
-    fontSize: 13,
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
     fontFamily: Fonts.regular,
-    color: colors.text,
-    lineHeight: 20,
+    color: "#F57F17",
   },
-  bottomAction: {
+  footer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     backgroundColor: colors.white,
-    padding: 16,
-    paddingBottom: 34,
-    borderTopWidth: 1,
-    borderTopColor: colors.background,
-    elevation: 10,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 30,
+    elevation: 8,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
+    shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  actionButton: {
-    paddingVertical: 14,
-    borderRadius: 14,
+    shadowRadius: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F3F4F6",
   },
 });
+
+export default TestDetailScreen;

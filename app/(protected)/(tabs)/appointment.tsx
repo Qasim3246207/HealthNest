@@ -10,6 +10,7 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import AppointmentService, { Appointment } from "@/services/AppointmentService";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -31,6 +32,7 @@ const AppointmentScreen = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<AppointmentFilter>("all");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [testRequests, setTestRequests] = useState<LabTestRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [confirmModal, setConfirmModal] = useState({
@@ -47,16 +49,38 @@ const AppointmentScreen = () => {
   useEffect(() => {
     if (!user) return;
 
-    const unsubscribe = AppointmentService.listenToUserAppointments(
-      user.uid,
-      (fetchedAppointments) => {
-        setAppointments(fetchedAppointments);
+    let initialLoadAppts = false;
+    let initialLoadTests = false;
+
+    const checkLoading = () => {
+      if (initialLoadAppts && initialLoadTests) {
         setLoading(false);
         setRefreshing(false);
       }
+    };
+
+    const unsubscribeApps = AppointmentService.listenToUserAppointments(
+      user.uid,
+      (fetchedAppointments) => {
+        setAppointments(fetchedAppointments);
+        initialLoadAppts = true;
+        checkLoading();
+      }
     );
 
-    return () => unsubscribe();
+    const unsubscribeTests = LabTestService.listenToUserTestRequests(
+      user.uid,
+      (fetchedRequests) => {
+        setTestRequests(fetchedRequests);
+        initialLoadTests = true;
+        checkLoading();
+      }
+    );
+
+    return () => {
+      unsubscribeApps();
+      unsubscribeTests();
+    };
   }, [user]);
 
   const filterOptions: Array<{ label: string; value: AppointmentFilter; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -66,9 +90,37 @@ const AppointmentScreen = () => {
     { label: "Completed", value: "completed", icon: "checkmark-done-circle" },
   ];
 
-  const filteredAppointments = appointments
+  const mergedList = [
+    ...appointments,
+    ...testRequests.map((testReq) => {
+       const mappedAppt: Appointment = {
+          id: testReq.id,
+          userId: testReq.userId,
+          labId: testReq.labId,
+          labName: testReq.labName,
+          labImage: testReq.labImage,
+          providerType: "lab",
+          userName: testReq.userName,
+          userImage: testReq.userImage,
+          appointmentDate: testReq.scheduledDate,
+          appointmentTime: testReq.scheduledTime,
+          status: testReq.status as any,
+          serviceType: testReq.tests.join(", "),
+          notes: testReq.notes,
+          address: testReq.address,
+          originalTestRequest: testReq // Store the original for custom operations
+       } as any;
+       return mappedAppt;
+    })
+  ].sort((a, b) => {
+      const dateA = new Date(`${a.appointmentDate} ${a.appointmentTime}`);
+      const dateB = new Date(`${b.appointmentDate} ${b.appointmentTime}`);
+      return dateB.getTime() - dateA.getTime();
+  });
+
+  const filteredAppointments = mergedList
     .filter((appointment) => {
-      const providerName = (appointment.nurseName ?? (appointment as any).deliveryName ?? "").toLowerCase();
+      const providerName = (appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "").toLowerCase();
       const serviceType = (appointment.serviceType ?? "").toLowerCase();
 
       const matchesSearch =
