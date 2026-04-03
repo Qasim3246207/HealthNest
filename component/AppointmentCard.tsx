@@ -15,6 +15,7 @@ interface AppointmentCardProps {
   onCancel?: () => void;
   onComplete?: () => void;
   onPress?: () => void;
+  onPay?: () => void; // New: callback for Payment
 }
 
 const AppointmentCard: React.FC<AppointmentCardProps> = ({
@@ -27,6 +28,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   onCancel,
   onComplete,
   onPress,
+  onPay,
 }) => {
   // Determine if viewing as provider (supports both old and new interface)
   const isProviderView = isProvider ?? userType === "nurse";
@@ -286,17 +288,27 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </View>
             )}
 
-          {/* Cancel Button for User */}
-          {userType === "user" &&
-            (appointment.status === "pending" ||
-              appointment.status === "accepted") && (
-              <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
-                <Ionicons name="close-circle" size={16} color="#F44336" />
-                <Text style={styles.cancelButtonText}>Cancel Appointment</Text>
-              </TouchableOpacity>
-            )}
-
-          {/* Price Info */}
+            {/* Cancel Button for User */}
+            {userType === "user" && (appointment.status === "pending" || appointment.status === "accepted") ? (
+                <View style={styles.actionsContainer}>
+                  {(appointment.status === "pending" || appointment.status === "accepted") && (!appointment.paymentStatus || appointment.paymentStatus !== "completed") && onPay ? (
+                    <TouchableOpacity
+                      style={[styles.actionButton, styles.payButton]}
+                      onPress={onPay}
+                    >
+                      <Ionicons name="card" size={18} color={colors.white} />
+                      <Text style={styles.payButtonText}>Pay Now</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.rejectButton]}
+                    onPress={onCancel}
+                  >
+                    <Ionicons name="close-circle" size={16} color="#F44336" />
+                    <Text style={styles.rejectButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}          {/* Price Info */}
           {appointment.hourlyRate && (
             <View style={styles.priceContainer}>
               <Ionicons name="cash" size={16} color={colors.success} />
@@ -484,6 +496,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: Fonts.semiBold,
     color: "#F44336",
+  },
+  payButton: {
+    backgroundColor: colors.primary,
+  },
+  payButtonText: {
+    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    color: colors.white,
   },
   priceContainer: {
     flexDirection: "row",

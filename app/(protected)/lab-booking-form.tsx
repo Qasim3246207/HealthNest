@@ -2,7 +2,6 @@ import { CalendarIcon, ClockIcon } from "@/assets/svg";
 import AppButton from "@/component/AppButton";
 import FormInput from "@/component/FormInput";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
-import PaymentMethodModal from "@/component/ModalComponent/PaymentMethodModal";
 
 import { appStyles, colors, Fonts, sizes } from "@/constant/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -166,15 +165,57 @@ const LabBookingForm = () => {
       preferredTime: "",
       notes: "",
     },
-    validationSchema:
-      selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
-    onSubmit: () => {
-      // Show payment method modal instead of directly confirming
-      setShowPaymentModal(true);
-    },
-  });
+      validationSchema:
+        selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
+      onSubmit: async () => {
+        // Submit directly without payment modal
+        if (user && labId) {
+          try {
+            const tests = services.map((s: any) => s.name || s.title || "Test");
 
-  // Get current location for home sampling
+            const testRequestId = await LabTestService.createTestRequest({
+              userId: user.uid,
+              userName: formik.values.fullName,
+              userPhone: formik.values.phone,
+              labId: labId as string,
+              labName: labName as string,
+              testType: tests.length > 1 ? "Multiple" : "Single",
+              tests: tests,
+              sampleType: "Blood/Urine", // default or derived
+              collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+              scheduledDate: formik.values.preferredDate,
+              scheduledTime: formik.values.preferredTime,
+              priority: "normal",
+              address: formik.values.address,
+              notes: formik.values.notes,
+              doctorName: formik.values.referringDoctor,
+            });
+
+            // Ensure notification is sent to lab
+            await NotificationService.createNotification(
+              labId as string,
+              "appointment",
+              "New Lab Test Booking",
+              `You have a new lab test booking from ${formik.values.fullName}.`,
+              { collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit" }
+            );
+
+            router.push({
+              pathname: "/(protected)/payment-checkout",
+              params: {
+                entityId: testRequestId,
+                entityType: "lab_test",
+                amount: totalAmount.toString(),
+                permitCash: "false" // explicitly disallow cash for lab visit
+              }
+            });
+          } catch (error) {
+            console.error("Booking error:", error);
+            alert("Failed to confirm booking. Please try again.");
+          }
+        }
+      },
+    });  // Get current location for home sampling
   const handleGetCurrentLocation = async () => {
     try {
       setIsLocationLoading(true);
@@ -596,6 +637,7 @@ const LabBookingForm = () => {
                       pathname: "/(protected)/request-medicine",
                       params: {
                         mode: "home_sampling",
+                        labId: labId as string,
                         labName: labName as string,
                         selectedServices: selectedServices as string,
                         patientName: formik.values.fullName,
@@ -724,16 +766,6 @@ const LabBookingForm = () => {
             onConfirm={(time) => handleTimeConfirm(time, formik.setFieldValue)}
             onCancel={() => setTimePickerVisible(false)}
             date={selectedTime || new Date()}
-          />
-
-          {/* Payment Method Modal */}
-          <PaymentMethodModal
-            visible={showPaymentModal}
-            onClose={() => setShowPaymentModal(false)}
-            onConfirm={handlePaymentConfirm}
-            totalAmount={`Rs. ${totalAmount.toLocaleString()}`}
-            providerId={labId as string}
-            providerName={labName as string}
           />
 
           {/* Success Confirmation Modal */}

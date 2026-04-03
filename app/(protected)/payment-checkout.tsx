@@ -31,15 +31,15 @@ const PaymentCheckoutScreen = () => {
     amount: string;
     entityType: EntityType;
     entityId: string;
-    description: string;
-  }>();
+      description: string;
+      permitCash: string;
+    }>();
 
   const amount = parseFloat(params.amount || "0");
   const entityType = (params.entityType as EntityType) || "other";
   const entityId = params.entityId || "";
   const description = params.description || "Payment";
-
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
+  const permitCash = params.permitCash === "true";  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [cardNumber, setCardNumber] = useState("");
   const [cardName, setCardName] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -47,11 +47,37 @@ const PaymentCheckoutScreen = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showTestCards, setShowTestCards] = useState(false);
+  const [isBNPLApproved, setIsBNPLApproved] = useState(false);
+  const [isBNPLCheckLoading, setIsBNPLCheckLoading] = useState(true);
+
   const [transactionResult, setTransactionResult] = useState<{
     success: boolean;
     message: string;
     transactionId: string;
   } | null>(null);
+
+  useEffect(() => {
+    const checkBNPLStatus = async () => {
+      if (!user?.uid) {
+        setIsBNPLCheckLoading(false);
+        return;
+      }
+
+      try {
+        const applications = await PaymentService.getUserBNPLApplications(user.uid);
+        const hasApprovedBNPL = applications.some(
+          (app: any) => app.status === "approved" || app.status === "active"
+        );
+        setIsBNPLApproved(hasApprovedBNPL);
+      } catch (error) {
+        console.error("Error checking BNPL status:", error);
+        setIsBNPLApproved(false);
+      } finally {
+        setIsBNPLCheckLoading(false);
+      }
+    };
+    checkBNPLStatus();
+  }, [user?.uid]);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -74,7 +100,7 @@ const PaymentCheckoutScreen = () => {
   const paymentMethods: { label: string; value: PaymentMethod; icon: string }[] = [
     { label: "Debit/Credit Card", value: "card", icon: "card-outline" },
     { label: "Buy Now Pay Later", value: "bnpl", icon: "calendar-outline" },
-    { label: "Cash on Delivery", value: "cash", icon: "cash-outline" },
+    ...(permitCash ? [{ label: "Cash on Delivery", value: "cash" as PaymentMethod, icon: "cash-outline" }] : []),
   ];
 
   const formatCardNumber = (text: string) => {
@@ -239,34 +265,50 @@ const PaymentCheckoutScreen = () => {
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Payment Method</Text>
               <View style={styles.methodsContainer}>
-                {paymentMethods.map((method) => (
-                  <TouchableOpacity
-                    key={method.value}
-                    style={[
-                      styles.methodCard,
-                      paymentMethod === method.value && styles.methodCardActive,
-                    ]}
-                    onPress={() => setPaymentMethod(method.value)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={method.icon as any}
-                      size={24}
-                      color={paymentMethod === method.value ? colors.white : colors.primary}
-                    />
-                    <Text
-                      style={[
-                        styles.methodText,
-                        paymentMethod === method.value && styles.methodTextActive,
-                      ]}
-                    >
-                      {method.label}
-                    </Text>
-                    {paymentMethod === method.value && (
-                      <Ionicons name="checkmark-circle" size={20} color={colors.white} />
-                    )}
-                  </TouchableOpacity>
-                ))}
+                {paymentMethods.map((method) => {
+                    const isBNPL = method.value === "bnpl";
+                    const isDisabled = isBNPL && (!isBNPLApproved || isBNPLCheckLoading);
+
+                    return (
+                      <TouchableOpacity
+                        key={method.value}
+                        style={[
+                          styles.methodCard,
+                          paymentMethod === method.value && styles.methodCardActive,
+                          isDisabled && { opacity: 0.5, backgroundColor: "#f0f0f0" }
+                        ]}
+                        onPress={() => {
+                          if (isDisabled) return;
+                          setPaymentMethod(method.value);
+                        }}
+                        activeOpacity={isDisabled ? 1 : 0.7}
+                      >
+                        <Ionicons
+                          name={method.icon as any}
+                          size={24}
+                          color={paymentMethod === method.value ? colors.white : colors.primary}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              styles.methodText,
+                              paymentMethod === method.value && styles.methodTextActive,
+                            ]}
+                          >
+                            {method.label}
+                          </Text>
+                          {isBNPL && isDisabled && (
+                            <Text style={{ fontSize: 10, color: colors.danger, marginTop: 2 }}>
+                              Requires admin approval
+                            </Text>
+                          )}
+                        </View>
+                        {paymentMethod === method.value && (
+                          <Ionicons name="checkmark-circle" size={20} color={colors.white} />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
               </View>
             </View>
 

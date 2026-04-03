@@ -264,6 +264,27 @@ const AppointmentScreen = () => {
               appointment={appointment}
               userType="user"
               onCancel={() => handleCancelAppointment(appointment)}
+              onPay={() => {
+                let amount = "0";
+                let desc = `Payment for appointment with ${(appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider")}`;
+                
+                if (appointment.hourlyRate) {
+                  amount = appointment.hourlyRate.toString();
+                } else if ((appointment as any).labBookingInfo?.totalAmount) {
+                  amount = (appointment as any).labBookingInfo.totalAmount.toString();
+                }
+
+                router.push({
+                  pathname: "/(protected)/payment-checkout",
+                  params: {
+                    amount: amount,
+                    entityType: "appointment",
+                    entityId: appointment.id,
+                    description: desc,
+                    permitCash: (appointment.providerType === "home_sampling" || appointment.serviceType?.toLowerCase().includes("medicine")) ? "true" : "false"
+                  }
+                });
+              }}
             />
           ))
         ) : (

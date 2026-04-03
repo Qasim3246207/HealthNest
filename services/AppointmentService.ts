@@ -36,6 +36,7 @@ export interface Appointment {
   appointmentDate: string; // Date in format YYYY-MM-DD
   appointmentTime: string; // Time in format HH:MM
   status: AppointmentStatus;
+  paymentStatus?: "pending" | "completed"; // New: Payment status for the appointment
   serviceType: string; // e.g., "Medicine Delivery", "Elderly Care", "Home Sample Collection"
   notes?: string; // Additional notes from user
   address?: string; // Service location
@@ -43,6 +44,7 @@ export interface Appointment {
   hourlyRate?: string;
   // Lab test booking info (attached when booked via home sampling)
   labBookingInfo?: {
+    labId?: string;
     labName: string;
     selectedServices: Array<{ name?: string; title?: string; price?: string }>;
     patientName: string;

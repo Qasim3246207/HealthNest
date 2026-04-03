@@ -41,6 +41,7 @@ const RequestMedicine = () => {
   const router = useRouter();
   const params = useLocalSearchParams<{
     mode?: string;
+    labId?: string;
     labName?: string;
     selectedServices?: string;
     patientName?: string;
@@ -219,6 +220,7 @@ const RequestMedicine = () => {
 
     if (isHomeSampling && params.labName) {
       navParams.isHomeSamplingBooking = "true";
+      navParams.labId = params.labId;
       navParams.labName = params.labName;
       navParams.selectedServices = params.selectedServices;
       navParams.patientName = params.patientName;
@@ -256,6 +258,7 @@ const RequestMedicine = () => {
     // If home sampling with lab booking data, pass it along
     if (isHomeSampling && params.labName) {
       navParams.isHomeSamplingBooking = "true";
+      navParams.labId = params.labId;
       navParams.labName = params.labName;
       navParams.selectedServices = params.selectedServices;
       navParams.patientName = params.patientName;

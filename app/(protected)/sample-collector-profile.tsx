@@ -7,6 +7,7 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import AppointmentService from "@/services/AppointmentService";
+import LabTestService from "@/services/LabTestService";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
 import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
@@ -113,6 +114,7 @@ const SampleCollectorProfile = () => {
   const isHomeSamplingBooking = true; // Isolated to sample collector
   const labBookingData = isHomeSamplingBooking
     ? {
+        labId: (params.labId as string) || "",
         labName: (params.labName as string) || "",
         selectedServices: params.selectedServices
           ? JSON.parse(params.selectedServices as string)
@@ -270,6 +272,7 @@ const SampleCollectorProfile = () => {
       // Attach lab test booking data if home sampling
       if (isHomeSamplingBooking && labBookingData) {
         appointmentPayload.labBookingInfo = {
+          labId: labBookingData.labId,
           labName: labBookingData.labName,
           selectedServices: labBookingData.selectedServices,
           patientName: labBookingData.patientName,
@@ -284,17 +287,45 @@ const SampleCollectorProfile = () => {
         };
       }
 
-      await AppointmentService.createAppointment(appointmentPayload);
+      const appointmentId = await AppointmentService.createAppointment(appointmentPayload);
+
+      // CREATE LAB TEST REQUEST SO LAB MAINTAINS RECORD
+      if (isHomeSamplingBooking && labBookingData && labBookingData.labId) {
+        const tests = labBookingData.selectedServices.map((s: any) => s.name || s.title || "Test");
+        
+        await LabTestService.createTestRequest({
+          userId: user!.uid,
+          userName: labBookingData.patientName,
+          userPhone: labBookingData.patientPhone,
+          labId: labBookingData.labId,
+          labName: labBookingData.labName,
+          testType: tests.length > 1 ? "Multiple" : "Single",
+          tests: tests,
+          sampleType: "Blood/Urine", // Typical general
+          collectionType: "home_sampling",
+          scheduledDate: appointmentData.date,
+          scheduledTime: appointmentData.time,
+          priority: "normal",
+          address: `${labBookingData.patientAddress}, ${labBookingData.patientCity} ${labBookingData.patientZipCode}`,
+          notes: `Home Sampler: ${delivery.name}. ${labBookingData.notes || ""}`,
+          collectorId: delivery.id, // Linking sampler
+          homeSamplingAppointmentId: appointmentId, // Linking appointment
+        } as any);
+      }
 
       setShowBookingModal(false);
-      toast.success(
-        isHomeSamplingBooking
-          ? "Sample Collection Requested Successfully"
-          : "Delivery Requested Successfully",
-      );
+      toast.show({
+        type: "success",
+        text1: isHomeSamplingBooking ? "Sample Collection Requested" : "Delivery Requested",
+        text2: "Your request was sent successfully."
+      });
       setTimeout(() => router.push("/(protected)/(tabs)/appointment"), 1500);
     } catch (error) {
-      toast.error("Failed to request delivery");
+      toast.show({
+        type: "error",
+        text1: "Booking Failed",
+        text2: "An error occurred while booking.",
+      });
       console.error(error);
     } finally {
       setIsBooking(false);
