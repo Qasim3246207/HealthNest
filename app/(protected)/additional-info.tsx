@@ -21,6 +21,16 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
+import DateTimePickerModal from "react-native-modal-datetime-picker";
+
+const formatTime = (date: Date) =>
+  date
+    .toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .toUpperCase();
 
 // Phone number validation regex (Pakistani format and international)
 const phoneRegex = /^[\+]?[0-9]{10,14}$/;
@@ -63,6 +73,14 @@ const homeSamplingSchema = Yup.object({});
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const vehicleTypes = ["Bike", "Car", "Van", "Bicycle"];
+const labServices = [
+  "Blood Test",
+  "Pathology",
+  "Radiology",
+  "Urine Analysis",
+  "Imaging",
+  "Multiple"
+];
 const availabilityOptions = [
   "Full Time",
   "Part Time",
@@ -109,6 +127,10 @@ const AdditionalInfoScreen = () => {
   const [selectedQualification, setSelectedQualification] = useState("");
   const [selectedExperience, setSelectedExperience] = useState("");
   const [homeSampling, setHomeSampling] = useState(false);
+  const [openingTime, setOpeningTime] = useState<Date | null>(null);
+  const [closingTime, setClosingTime] = useState<Date | null>(null);
+  const [showOpeningPicker, setShowOpeningPicker] = useState(false);
+  const [showClosingPicker, setShowClosingPicker] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [location, setLocation] = useState<LocationData | null>(null);
   const [locationError, setLocationError] = useState<string | undefined>(
@@ -436,12 +458,14 @@ const AdditionalInfoScreen = () => {
 
       <FormInput
         value={values.experience as string}
-        onChangeText={handleChange("experience")}
-        onBlur={handleBlur("experience")}
-        placeholder="Years of Experience (e.g., 5 years)"
+        onDropdownChange={(item) => formik.setFieldValue("experience", item.value)}
+        placeholder="Select Experience"
+        isDropdown
+        data={samplingExperiences.map((e) => ({ label: e, value: e }))}
         LeftIcon={() => (
           <Ionicons name="briefcase-outline" size={20} color={colors.gray} />
         )}
+        RightIcon={<Ionicons name="chevron-down" size={20} color={colors.gray} />}
         error={
           touched.experience && errors.experience
             ? String(errors.experience)
@@ -484,20 +508,55 @@ const AdditionalInfoScreen = () => {
         error={locationError}
       />
 
-      <FormInput
-        value={values.certifications as string}
-        onChangeText={handleChange("certifications")}
-        onBlur={handleBlur("certifications")}
-        placeholder="Certifications (comma separated)"
-        LeftIcon={() => (
-          <Ionicons name="ribbon-outline" size={20} color={colors.gray} />
+      {/* Certification Upload */}
+      <Text style={styles.selectLabel}>Upload Certifications</Text>
+      <TouchableOpacity
+        style={styles.certUploadButton}
+        onPress={async () => {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== "granted") return;
+          const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            quality: 0.8,
+          });
+          if (!result.canceled && result.assets[0]) {
+            formik.setFieldValue("certifications", result.assets[0].uri);
+          }
+        }}
+      >
+        {values.certifications ? (
+          <View style={styles.certPreviewContainer}>
+            <Image
+              source={{ uri: values.certifications as string }}
+              style={styles.certPreviewImage}
+            />
+            <View style={styles.certOverlay}>
+              <Ionicons
+                name="checkmark-circle"
+                size={24}
+                color={colors.primary}
+              />
+              <Text style={styles.certOverlayText}>Tap to change</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.certPlaceholder}>
+            <Ionicons
+              name="cloud-upload-outline"
+              size={36}
+              color={colors.primary}
+            />
+            <Text style={styles.certPlaceholderTitle}>Upload Certifications</Text>
+            <Text style={styles.certPlaceholderText}>
+              Tap to select your certification image
+            </Text>
+          </View>
         )}
-        error={
-          touched.certifications && errors.certifications
-            ? String(errors.certifications)
-            : undefined
-        }
-      />
+      </TouchableOpacity>
+      {touched.certifications && errors.certifications && (
+        <Text style={{ color: colors.error, fontSize: 12, marginLeft: 16 }}>{String(errors.certifications)}</Text>
+      )}
     </>
   );
 
@@ -547,29 +606,77 @@ const AdditionalInfoScreen = () => {
         }
       />
 
-      <FormInput
-        value={values.operatingHours as string}
-        onChangeText={handleChange("operatingHours")}
-        onBlur={handleBlur("operatingHours")}
-        placeholder="Operating Hours (e.g., 9 AM - 9 PM)"
-        LeftIcon={() => (
-          <Ionicons name="time-outline" size={20} color={colors.gray} />
-        )}
-        error={
-          touched.operatingHours && errors.operatingHours
-            ? String(errors.operatingHours)
-            : undefined
-        }
+      <View style={styles.timeRow}>
+        <TouchableOpacity
+          style={styles.timeField}
+          onPress={() => setShowOpeningPicker(true)}
+        >
+          <View style={styles.timeFieldInner}>
+            <Ionicons name="time-outline" size={20} color={colors.gray} />
+            <Text style={styles.timeFieldText}>
+              {openingTime ? formatTime(openingTime) : "Opening Time (AM/PM)"}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={colors.gray} />
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.timeField}
+          onPress={() => setShowClosingPicker(true)}
+        >
+          <View style={styles.timeFieldInner}>
+            <Ionicons name="time-outline" size={20} color={colors.gray} />
+            <Text style={styles.timeFieldText}>
+              {closingTime ? formatTime(closingTime) : "Closing Time (AM/PM)"}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={colors.gray} />
+          </View>
+        </TouchableOpacity>
+      </View>
+      {touched.operatingHours && errors.operatingHours && (
+        <Text style={styles.timeErrorText}>
+          {String(errors.operatingHours)}
+        </Text>
+      )}
+
+      <DateTimePickerModal
+        isVisible={showOpeningPicker}
+        mode="time"
+        onConfirm={(date) => {
+          setOpeningTime(date);
+          setShowOpeningPicker(false);
+          formik.setFieldTouched("operatingHours", true);
+          const startStr = formatTime(date);
+          const endStr = closingTime ? formatTime(closingTime) : "...";
+          formik.setFieldValue("operatingHours", `${startStr} - ${endStr}`);
+        }}
+        onCancel={() => setShowOpeningPicker(false)}
+      />
+
+      <DateTimePickerModal
+        isVisible={showClosingPicker}
+        mode="time"
+        onConfirm={(date) => {
+          setClosingTime(date);
+          setShowClosingPicker(false);
+          formik.setFieldTouched("operatingHours", true);
+          const startStr = openingTime ? formatTime(openingTime) : "...";
+          const endStr = formatTime(date);
+          formik.setFieldValue("operatingHours", `${startStr} - ${endStr}`);
+        }}
+        onCancel={() => setShowClosingPicker(false)}
       />
 
       <FormInput
         value={values.servicesOffered as string}
-        onChangeText={handleChange("servicesOffered")}
-        onBlur={handleBlur("servicesOffered")}
-        placeholder="Services Offered (comma separated)"
+        onDropdownChange={(item) => formik.setFieldValue("servicesOffered", item.value)}
+        placeholder="Services Offered"
+        isDropdown
+        data={labServices.map((s) => ({ label: s, value: s }))}
         LeftIcon={() => (
           <Ionicons name="list-outline" size={20} color={colors.gray} />
         )}
+        RightIcon={<Ionicons name="chevron-down" size={20} color={colors.gray} />}
         error={
           touched.servicesOffered && errors.servicesOffered
             ? String(errors.servicesOffered)
@@ -975,6 +1082,39 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 12,
     color: colors.gray,
+  },
+  timeRow: {
+    width: "100%",
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 15,
+  },
+  timeField: {
+    flex: 1,
+    backgroundColor: "#E5F5F0",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.white,
+    minHeight: 56,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  timeFieldInner: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  timeFieldText: {
+    flex: 1,
+    marginHorizontal: 8,
+    color: colors.primary,
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+  },
+  timeErrorText: {
+    color: colors.error,
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
   },
   certPreviewContainer: {
     position: "relative",

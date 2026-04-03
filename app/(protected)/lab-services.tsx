@@ -115,7 +115,7 @@ const servicesData: LabService[] = [
 const LabServices = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { labId, labName } = params;
+  const { labId, labName, homeCollection } = params;
 
   const [selectedServices, setSelectedServices] = useState<number[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -166,6 +166,7 @@ const LabServices = () => {
       params: {
         labId,
         labName,
+        homeCollection,
         selectedServices: JSON.stringify(services),
       },
     });

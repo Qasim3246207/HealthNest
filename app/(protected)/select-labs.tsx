@@ -30,6 +30,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type FilterType = "all" | "home" | "rated" | "popular";
 
+const LABS_CACHE_TTL_MS = 120000;
+let labsCache: { data: LabCardData[]; timestamp: number } | null = null;
+
 const SelectLabs = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -64,51 +67,85 @@ const SelectLabs = () => {
   }, []);
 
   // Fetch labs from Firebase
-  const fetchLabs = useCallback(async () => {
+  const fetchLabs = useCallback(async (forceRefresh = false) => {
+    const now = Date.now();
+
+    if (labsCache?.data?.length) {
+      setLabs(labsCache.data);
+      setLoading(false);
+
+      const cacheAge = now - labsCache.timestamp;
+      if (!forceRefresh && cacheAge < LABS_CACHE_TTL_MS) {
+        setRefreshing(false);
+        return;
+      }
+    }
+
     try {
       const users = await getAllUsers("Lab");
-      const labsData: LabCardData[] = await Promise.all(
-        users
-          .filter((user: User) => user.profileCompleted && user.additionalInfo)
-          .map(async (user: User) => {
-            const info = user.additionalInfo as LabInfo;
-            const labName =
-              info.labName ||
-              `${user.firstname || ""} ${user.lastname || ""}`.trim() ||
-              "Lab";
+      const baseLabsData: LabCardData[] = users
+        .filter((user: User) => user.profileCompleted && user.additionalInfo)
+        .map((user: User) => {
+          const info = user.additionalInfo as LabInfo;
+          const labName =
+            info.labName ||
+            `${user.firstname || ""} ${user.lastname || ""}`.trim() ||
+            "Lab";
 
-            let rating = 0;
-            let reviews = 0;
-            try {
-              const ratingStats =
-                await FeedbackComplaintService.getProviderRatingStats(user.uid);
-              rating = ratingStats.averageRating || 0;
-              reviews = ratingStats.totalReviews || 0;
-            } catch (err) {
-              console.log("No ratings for lab:", user.uid);
-            }
+          const homeCollectionEnabled =
+            info.homeSampling === true ||
+            String(info.homeSampling).toLowerCase() === "true";
 
-            return {
-              id: user.uid,
-              name: labName,
-              description:
-                info.servicesOffered ||
-                "Comprehensive diagnostic & testing services",
-              image: info.profileImage ? { uri: info.profileImage } : null,
-              rating,
-              reviews,
-              distance: info.city || "N/A",
-              openTime: info.operatingHours || "8:00 AM - 8:00 PM",
-              testsAvailable: 100,
-              accredited: !!info.licenseNumber,
-              homeCollection: info.homeSampling || false,
-              city: info.city || "",
-              servicesOffered: info.servicesOffered || "",
-            };
-          }),
-      );
+          return {
+            id: user.uid,
+            name: labName,
+            description:
+              info.servicesOffered ||
+              "Comprehensive diagnostic & testing services",
+            image: info.profileImage ? { uri: info.profileImage } : null,
+            rating: 0,
+            reviews: 0,
+            distance: info.city || "N/A",
+            openTime: info.operatingHours || "8:00 AM - 8:00 PM",
+            testsAvailable: 100,
+            accredited: !!info.licenseNumber,
+            homeCollection: homeCollectionEnabled,
+            city: info.city || "",
+            servicesOffered: info.servicesOffered || "",
+          };
+        });
 
-      setLabs(labsData);
+      setLabs(baseLabsData);
+      labsCache = { data: baseLabsData, timestamp: Date.now() };
+      setLoading(false);
+      setRefreshing(false);
+
+      Promise.allSettled(
+        baseLabsData.map((lab) =>
+          FeedbackComplaintService.getProviderRatingStats(lab.id),
+        ),
+      )
+        .then((ratingResults) => {
+          setLabs((currentLabs) => {
+            const updatedLabs = currentLabs.map((lab, index) => {
+              const result = ratingResults[index];
+              if (result?.status === "fulfilled") {
+                return {
+                  ...lab,
+                  rating: result.value.averageRating || 0,
+                  reviews: result.value.totalReviews || 0,
+                };
+              }
+              return lab;
+            });
+
+            labsCache = { data: updatedLabs, timestamp: Date.now() };
+            return updatedLabs;
+          });
+        })
+        .catch((error) => {
+          console.log("Ratings background fetch failed:", error);
+        });
     } catch (error) {
       console.error("Error fetching labs:", error);
     } finally {
@@ -123,7 +160,7 @@ const SelectLabs = () => {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchLabs();
+    fetchLabs(true);
   }, [fetchLabs]);
 
   // Filter labs
@@ -164,6 +201,7 @@ const SelectLabs = () => {
         params: {
           labId: lab.id,
           labName: lab.name,
+          homeCollection: lab.homeCollection.toString(),
           labImage: JSON.stringify(lab.image),
         },
       });

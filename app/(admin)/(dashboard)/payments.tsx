@@ -6,6 +6,7 @@ import { colors, Fonts, sizes } from "@/constant/theme";
 import SectionHeader from "@/component/SectionHeader";
 import AppButton from "@/component/AppButton";
 import StripeService, { EscrowTransaction } from "@/services/StripeService";
+import NotificationService from "@/services/NotificationService";
 import { LinearGradient } from "expo-linear-gradient";
 import LoadingScreen from "@/component/LoadingScreen";
 import { useToast } from "@/component/Toast/ToastProvider";
@@ -15,6 +16,7 @@ export default function AdminPaymentsScreen() {
   const [filter, setFilter] = useState<"all" | "pending_release" | "completed">("all");
   const [transactions, setTransactions] = useState<EscrowTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [releasingId, setReleasingId] = useState<string | null>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
@@ -38,14 +40,30 @@ export default function AdminPaymentsScreen() {
     setLoading(false);
   };
 
-  const handleReleasePayment = async (item: EscrowTransaction) => {
+    const handleReleasePayment = async (item: EscrowTransaction) => {
     try {
       if (!item.id) return;
-      await StripeService.updateTransactionStatus(item.id, "completed");        
+      setReleasingId(item.id);
+      await StripeService.updateTransactionStatus(item.id, "completed");
+
+      // Notify the provider
+      const payoutAmount = item.amount - (item.amount * item.commission) / 100;
+      if (item.receiver_id) {
+        await NotificationService.createNotification(
+          item.receiver_id,
+          "status",
+          "Payment Released",
+          `Admin has successfully released your payment of Rs ${payoutAmount} into your earnings balance.`,
+          { kind: "payment_released", transactionId: item.id }
+        );
+      }
+
       show({ type: "success", text1: "Released", text2: `Payment released to ${item.providerName}` });
-      fetchTransactions();
+      await fetchTransactions();
     } catch (error) {
       show({ type: "error", text1: "Failed", text2: "Failed to release payment" });
+    } finally {
+      setReleasingId(null);
     }
   };
 
@@ -71,8 +89,20 @@ export default function AdminPaymentsScreen() {
         </View>
         {isPendingRelease && (
           <AppButton
-            title="Release Payment"
+            title={
+              releasingId === item.id ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <ActivityIndicator size="small" color={colors.white} />
+                  <Text style={{ color: colors.white, fontFamily: Fonts.semiBold, fontSize: 13 }}>
+                    Releasing...
+                  </Text>
+                </View>
+              ) : (
+                "Release Payment"
+              )
+            }
             onPress={() => handleReleasePayment(item)}
+            disabled={releasingId === item.id}
             style={styles.releaseBtn}
           />
         )}
