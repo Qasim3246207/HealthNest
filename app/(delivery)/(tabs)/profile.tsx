@@ -254,6 +254,18 @@ const DeliveryProfile = () => {
                 <ProfileOptions
                   leftIcon={
                     <Ionicons
+                      name="wallet-outline"
+                      size={22}
+                      color={colors.primary}
+                    />
+                  }
+                  title="Earnings & Balance"
+                  description="Track your earnings and escrow releases"
+                  onPress={() => router.push("/(protected)/earnings")}
+                />
+                <ProfileOptions
+                  leftIcon={
+                    <Ionicons
                       name="document-text-outline"
                       size={22}
                       color={colors.primary}

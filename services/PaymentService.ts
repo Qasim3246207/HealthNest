@@ -14,7 +14,9 @@ import {
 import NotificationService from "./NotificationService";
 
 // Payment Types
-export type PaymentMethod = "card" | "bnpl" | "wallet" | "cash" | "cashmaal";
+import StripeService from "./StripeService";
+
+export type PaymentMethod = "card" | "bnpl" | "cash" | "jazzcash" | "easypaisa";
 export type PaymentStatus = "pending" | "processing" | "completed" | "failed" | "refunded";
 export type BNPLStatus = "pending" | "approved" | "rejected" | "active" | "completed" | "defaulted";
 
@@ -169,13 +171,54 @@ class PaymentService {
             `Your payment of PKR ${amount} has been processed successfully.`,
             { transactionId: transactionRef.id, entityType, entityId }
           );
-        }
 
-        return {
-          success: result.success,
-          transactionId: transactionRef.id,
-          message: result.message,
-        };
+          // Escrow logic for Appointments
+          if (entityType === "appointment") {
+            const appointmentDoc = await getDoc(doc(db, "appointments", entityId));
+            if (appointmentDoc.exists()) {
+               const aptData = appointmentDoc.data();
+               const receiverId = aptData.nurseId || aptData.deliveryId || null;
+               const providerName = aptData.nurseName || aptData.deliveryName || "Service Provider";
+               
+               await StripeService.createEscrowTransaction({
+                  amount: amount.toString(),
+                  userId: userId,
+                  appointmentId: entityId,
+                  receiverId: receiverId,
+                  providerName: providerName,
+                  customDescription: `Escrow payment split for appointment ${entityId}`
+               });
+               
+               await updateDoc(doc(db, "appointments", entityId), {
+                 paymentStatus: "completed"
+               });
+            }
+          } else if (entityType === "lab_test") {
+            const labDocRef = doc(db, "labTestRequests", entityId);
+            const labDoc = await getDoc(labDocRef);
+            if (labDoc.exists()) {
+               const labData = labDoc.data();
+               await StripeService.createEscrowTransaction({
+                  amount: amount.toString(),
+                  userId: userId,
+                  appointmentId: entityId, 
+                  receiverId: labData.labId,
+                  providerName: labData.labName || "Lab Provider",
+                  customDescription: `Escrow payment for pure lab test ${entityId}`
+               });
+
+               await updateDoc(labDocRef, {
+                 paymentStatus: "completed"
+               });
+            }
+          }
+
+          return {
+            success: result.success,
+            transactionId: transactionRef.id,
+            message: result.message,
+          };
+        }
       }
 
       // Production payment gateway integration would go here
