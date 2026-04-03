@@ -83,12 +83,12 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   };
 
   const providerName =
-    appointment.nurseName ?? (appointment as any).deliveryName ?? "";
+    appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider";
   const providerImage =
-    appointment.nurseImage ?? (appointment as any).deliveryImage ?? "";
+    appointment.nurseImage ?? (appointment as any).deliveryImage ?? (appointment as any).labImage ?? "";
   const providerRole =
     appointment.nurseSpecialization ??
-    (appointment.providerType === "delivery" ? "Delivery" : "Provider");
+    (appointment.providerType === "delivery" ? "Delivery" : appointment.providerType === "lab" ? "Lab" : "Provider");
 
   const displayName = userType === "user" ? providerName : appointment.userName;
   const displayImage =
@@ -113,13 +113,16 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             size={14}
             color={colors.white}
           />
-          <Text style={styles.statusText}>
-            {appointment.status.charAt(0).toUpperCase() +
-              appointment.status.slice(1)}
-          </Text>
-        </View>
-
-        <View style={styles.cardContent}>
+          <Text
+            style={[
+              styles.statusText,
+              { color: getStatusColor(appointment.status) },
+              ]}
+            >
+              {appointment.status ? appointment.status.charAt(0).toUpperCase() +
+                appointment.status.slice(1).replace("_", " ") : 'Pending'}
+            </Text>
+          </View>        <View style={styles.cardContent}>
           {/* Profile Section */}
           <View style={styles.profileSection}>
             <View style={styles.avatarContainer}>

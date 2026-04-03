@@ -25,6 +25,10 @@ import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
 
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import LabTestService from "@/services/LabTestService";
+import NotificationService from "@/services/NotificationService";
+
 const bookingSchema = Yup.object().shape({
   fullName: Yup.string()
     .min(2, "Name must be at least 2 characters")
@@ -64,7 +68,8 @@ const homeSamplingSchema = bookingSchema.concat(
 const LabBookingForm = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { labName, selectedServices } = params;
+  const { labName, selectedServices, labId } = params;
+  const { user } = useAuthContext();
 
   const services = selectedServices
     ? JSON.parse(selectedServices as string)
@@ -248,12 +253,48 @@ const LabBookingForm = () => {
     return baseFieldsFilled;
   };
 
-  const handlePaymentConfirm = (
+  const handlePaymentConfirm = async (
     paymentMethod: string,
     paymentDetails?: any,
   ) => {
     setSelectedPaymentMethod(paymentMethod);
     setShowPaymentModal(false);
+
+    if (user && labId) {
+      try {
+        const tests = services.map((s: any) => s.name || s.title || "Test");
+        
+        await LabTestService.createTestRequest({
+          userId: user.uid,
+          userName: formik.values.fullName,
+          userPhone: formik.values.phone,
+          labId: labId as string,
+          labName: labName as string,
+          testType: tests.length > 1 ? "Multiple" : "Single",
+          tests: tests,
+          sampleType: "Blood/Urine", // default or derived
+          collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+          scheduledDate: formik.values.preferredDate,
+          scheduledTime: formik.values.preferredTime,
+          priority: "normal",
+          address: formik.values.address,
+          notes: formik.values.notes,
+          doctorName: formik.values.referringDoctor,
+        });
+
+        // Ensure notification is sent to lab
+        await NotificationService.createNotification(
+          labId as string,
+          "appointment",
+          "New Lab Test Booking",
+          `You have a new lab test booking from ${formik.values.fullName}.`,
+          { collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit" }
+        );
+      } catch (error) {
+        console.error("Error creating test request:", error);
+      }
+    }
+
     // Show success modal after payment method selection
     setShowSuccessModal(true);
   };
@@ -677,6 +718,8 @@ const LabBookingForm = () => {
             onClose={() => setShowPaymentModal(false)}
             onConfirm={handlePaymentConfirm}
             totalAmount={`Rs. ${totalAmount.toLocaleString()}`}
+            providerId={labId as string}
+            providerName={labName as string}
           />
 
           {/* Success Confirmation Modal */}

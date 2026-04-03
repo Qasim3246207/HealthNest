@@ -1,0 +1,651 @@
+import AppButton from "@/component/AppButton";
+import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
+import { useToast } from "@/component/Toast/ToastProvider";
+import { colors, Fonts, sizes } from "@/constant/theme";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  ActivityIndicator,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const TestDetailScreen = () => {
+  const router = useRouter();
+  const { id } = useLocalSearchParams();
+  const toast = useToast();
+
+  const [loading, setLoading] = useState(true);
+  const [testDetail, setTestDetail] = useState<LabTestRequest | null>(null);
+
+  useEffect(() => {
+    if (!id || typeof id !== "string") return;
+
+    setLoading(true);
+    LabTestService.getTestRequestById(id)
+      .then((data) => {
+        setTestDetail(data);
+        setLoading(false);
+      })
+      .catch((e) => {
+        console.error("Failed to load test request", e);
+        toast.error("Failed to load test request");
+        setLoading(false);
+      });
+  }, [id]);
+
+  // Animation refs
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  // Modal state
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const statusFlow = [
+    "pending",
+    "processing",
+    "completed",
+  ];
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "pending": return colors.primary;
+      case "processing": return "#FF9800";
+      case "completed": return "#4CAF50";
+      default: return colors.gray;
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "pending": return "time-outline";
+      case "processing": return "flask-outline";
+      case "completed": return "checkmark-circle-outline";
+      default: return "help-circle-outline";
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!id || typeof id !== "string") return;
+    try {
+      await LabTestService.updateTestRequestStatus(id, newStatus as any);
+      setTestDetail((prev) => prev ? { ...prev, status: newStatus as any } : null);
+      setSuccessMessage(`Status updated to ${newStatus}`);
+      setShowSuccessModal(true);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update status");
+    }
+  };
+
+  const handleComplete = () => {
+    handleStatusChange("completed");
+    setShowConfirmModal(false);
+  };
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (!testDetail) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <Text style={{ fontFamily: Fonts.medium, fontSize: sizes.lg }}>Test not found.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F5F7FA" />
+
+      {/* Modern Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.black} />
+        </TouchableOpacity>
+        <View style={styles.headerTitleContainer}>
+          <Text style={styles.headerTitle}>Test Details</Text>
+          <Text style={styles.headerSubtitle}>ID: {testDetail.id?.substring(0, 8)}</Text>
+        </View>
+        <TouchableOpacity style={styles.headerAction}>
+          <Ionicons name="ellipsis-vertical" size={24} color="#1F2937" />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentDiv}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View
+          style={{
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          }}
+        >
+          {/* Main Info Card */}
+          <View style={styles.mainInfoCard}>
+            <View style={styles.patientInfoRow}>
+              <View style={styles.avatarContainer}>
+                <Ionicons name="person" size={32} color={colors.white} />
+              </View>
+              <View style={styles.patientDetails}>
+                <Text style={styles.patientName}>{testDetail.userName}</Text>
+                <Text style={styles.testTypeName}>{testDetail.tests.join(", ")}</Text>
+              </View>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: `${getStatusColor(testDetail.status)}15` },
+                ]}
+              >
+                <Ionicons
+                  name={getStatusIcon(testDetail.status)}
+                  size={14}
+                  color={getStatusColor(testDetail.status)}
+                  style={{ marginRight: 4 }}
+                />
+                <Text
+                  style={[
+                    styles.statusText,
+                    { color: getStatusColor(testDetail.status) },
+                  ]}
+                >
+                  {testDetail.status.toUpperCase()}
+                </Text>
+              </View>
+            </View>
+
+            {/* Hidden Quick Actions */}
+            
+          </View>
+
+          {/* Schedule Info */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Schedule & Appointment</Text>
+
+            <View style={styles.scheduleGrid}>
+              <View style={styles.scheduleItem}>
+                <View style={styles.scheduleIconBg}>
+                  <Ionicons name="calendar" size={20} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={styles.scheduleLabel}>Date</Text>
+                  <Text style={styles.scheduleValue}>
+                    {testDetail.scheduledDate}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.scheduleItem}>
+                <View style={[styles.scheduleIconBg, { backgroundColor: '#FFF3E0' }]}>
+                  <Ionicons name="time" size={20} color="#FF9800" />
+                </View>
+                <View>
+                  <Text style={styles.scheduleLabel}>Time</Text>
+                  <Text style={styles.scheduleValue}>
+                    {testDetail.scheduledTime}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            
+            {testDetail.address ? (
+               <View style={styles.addressContainer}>
+                 <Ionicons name="location" size={20} color={colors.gray} />
+                 <Text style={styles.addressText}>{testDetail.address}</Text>
+               </View>
+            ) : null}
+          </View>
+
+          {/* Status Tracker */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Status Tracking</Text>
+            <View style={styles.trackerContainer}>
+              {statusFlow.map((s, index) => {
+                const isActive = testDetail.status === s;
+                const isPast = statusFlow.indexOf(testDetail.status) > index;
+                
+                return (
+                  <View key={s} style={styles.trackerStep}>
+                    <View style={styles.trackerIconContainer}>
+                      <View
+                        style={[
+                          styles.trackerDot,
+                          isActive && styles.trackerDotActive,
+                          isPast && styles.trackerDotPast,
+                        ]}
+                      >
+                        {isPast && (
+                          <Ionicons name="checkmark" size={14} color={colors.white} />
+                        )}
+                      </View>
+                      {index < statusFlow.length - 1 && (
+                        <View
+                          style={[
+                            styles.trackerLine,
+                            isPast && styles.trackerLinePast,
+                          ]}
+                        />
+                      )}
+                    </View>
+                    <View style={styles.trackerTextContainer}>
+                      <Text
+                        style={[
+                          styles.trackerTitle,
+                          isActive && styles.trackerTitleActive,
+                          isPast && styles.trackerTitlePast,
+                        ]}
+                      >
+                        {s.charAt(0).toUpperCase() + s.slice(1)}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Notes */}
+          {testDetail.notes && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Notes / Instructions</Text>
+              <View style={styles.notesContainer}>
+                <Ionicons name="information-circle" size={20} color={colors.primary} />
+                <Text style={styles.notesText}>{testDetail.notes}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Financial Breakdown */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Financial Breakdown</Text>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceLabel}>Test Total (Paid)</Text>
+              <Text style={styles.invoiceValue}>${testDetail.totalAmount?.toFixed(2) || "0.00"}</Text>
+            </View>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceLabel}>Platform Commission (15%)</Text>
+              <Text style={[styles.invoiceValue, { color: '#E53935' }]}>-${(testDetail.commissionAmount || 0).toFixed(2)}</Text>
+            </View>
+            <View style={styles.invoiceDivider} />
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceTotalLabel}>Net Escrow Earning</Text>
+              <Text style={styles.invoiceTotalValue}>${(testDetail.escrowAmount || 0).toFixed(2)}</Text>
+            </View>
+            {testDetail.escrowReleased && (
+               <View style={{ marginTop: 12, backgroundColor: '#E8F5E9', padding: 10, borderRadius: 8 }}>
+                  <Text style={{ fontFamily: Fonts.medium, fontSize: sizes.sm, color: '#2E7D32', textAlign: 'center' }}>
+                     Escrow Released to Earnings
+                  </Text>
+               </View>
+            )}
+          </View>
+
+          <View style={{ height: 40 }} />
+        </Animated.View>
+      </ScrollView>
+
+      {/* Action Footer */}
+      <View style={styles.footer}>
+        {testDetail.status === "pending" && (
+          <AppButton
+            title="Start Processing"
+            onPress={() => handleStatusChange("processing")}
+          />
+        )}
+        
+        {testDetail.status === "processing" && (
+          <AppButton
+            title="Mark as Completed"
+            onPress={() => setShowConfirmModal(true)}
+          />
+        )}
+      </View>
+
+      <ConfirmationModal
+        visible={showConfirmModal}
+        title="Complete Test Request"
+        message="This will mark the test as completed and trigger escrow release to your account. Are you sure?"
+        onConfirm={handleComplete}
+        onCancel={() => setShowConfirmModal(false)}
+      />
+
+      {/* Success Modal */}
+      <ConfirmationModal
+        visible={showSuccessModal}
+        onClose={() => setShowSuccessModal(false)}
+        onConfirm={() => setShowSuccessModal(false)}
+        onCancel={() => setShowSuccessModal(false)}
+        title="Success!"
+        message={successMessage}
+        icon="checkmark-circle-outline"
+        type="success"
+        confirmText="OK"
+        showCancelButton={false}
+      />
+    </SafeAreaView>
+  );
+};
+
+export default TestDetailScreen;
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#F5F7FA",
+  },
+  header: {
+    paddingTop: 40,
+    paddingBottom: 16,
+    paddingHorizontal: 20,
+    backgroundColor: "#FFFFFF",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTitleContainer: {
+    flex: 1,
+    alignItems: "center",
+    marginHorizontal: 16,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontFamily: Fonts.bold,
+    color: "#1F2937",
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#6B7280",
+  },
+  headerAction: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  container: {
+    flex: 1,
+  },
+  contentDiv: {
+    paddingBottom: 100,
+  },
+  mainInfoCard: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  patientInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  avatarContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 16,
+  },
+  patientDetails: {
+    flex: 1,
+  },
+  patientName: {
+    fontSize: 18,
+    fontFamily: Fonts.bold,
+    color: "#1F2937",
+    marginBottom: 4,
+  },
+  testTypeName: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#6B7280",
+  },
+  statusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  statusText: {
+    fontSize: 12,
+    fontFamily: Fonts.semiBold,
+    color: colors.white,
+  },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: Fonts.semiBold,
+    color: colors.text,
+    marginBottom: 12,
+  },
+  scheduleGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  scheduleItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    marginRight: 12,
+  },
+  scheduleIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(0,123,255,0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  scheduleLabel: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "#6B7280",
+  },
+  scheduleValue: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#1F2937",
+  },
+  addressContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(0,123,255,0.05)",
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 12,
+  },
+  addressText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#1F2937",
+    lineHeight: 20,
+  },
+  trackerContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  trackerStep: {
+    alignItems: "center",
+    flex: 1,
+  },
+  trackerIconContainer: {
+    alignItems: "center",
+    position: "relative",
+  },
+  trackerDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#E0E0E0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  trackerDotActive: {
+    backgroundColor: colors.primary,
+  },
+  trackerDotPast: {
+    backgroundColor: "#4CAF50",
+  },
+  trackerLine: {
+    position: "absolute",
+    top: 11,
+    left: "60%",
+    right: "-40%",
+    height: 2,
+    backgroundColor: "#E0E0E0",
+    zIndex: -1,
+  },
+  trackerLinePast: {
+    backgroundColor: "#4CAF50",
+  },
+  trackerTextContainer: {
+    alignItems: "center",
+  },
+  trackerTitle: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "#6B7280",
+    textAlign: "center",
+  },
+  trackerTitleActive: {
+    color: colors.primary,
+  },
+  trackerTitlePast: {
+    color: "#4CAF50",
+  },
+  notesContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,152,0,0.1)",
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 12,
+  },
+  notesText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#1F2937",
+    lineHeight: 20,
+  },
+  invoiceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  invoiceLabel: {
+    fontSize: 14,
+    fontFamily: Fonts.medium,
+    color: "#6B7280",
+  },
+  invoiceValue: {
+    fontSize: 14,
+    fontFamily: Fonts.regular,
+    color: "#1F2937",
+  },
+  invoiceDivider: {
+    height: 1,
+    backgroundColor: "#E0E0E0",
+    marginVertical: 12,
+  },
+  invoiceTotalLabel: {
+    fontSize: 16,
+    fontFamily: Fonts.bold,
+    color: "#1F2937",
+  },
+  invoiceTotalValue: {
+    fontSize: 16,
+    fontFamily: Fonts.bold,
+    color: colors.primary,
+  },
+  footer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.white,
+    padding: 16,
+    paddingBottom: 34,
+    borderTopWidth: 1,
+    borderTopColor: colors.background,
+    elevation: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+});

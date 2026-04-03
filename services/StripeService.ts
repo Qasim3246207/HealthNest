@@ -63,19 +63,28 @@ class StripeService {
     }
   }
 
-  async createEscrowTransaction(amount: number, userId: string, appointmentId: string, customDescription?: string) {
+  async createEscrowTransaction(params: {
+    amount: string;
+    userId: string;
+    appointmentId: string;
+    customDescription?: string;
+    receiverId?: string;
+    providerName?: string;
+  }) {
     try {
+      const { amount, userId, appointmentId, customDescription, receiverId, providerName } = params;
+
       const adminQuery = query(collection(db, "users"), where("role", "==", "admin"), limit(1));
       const adminDoc = await getDocs(adminQuery);
-      
+
       let adminId = "system_admin"; // Fallback ID if no admin exists yet
       if (!adminDoc.empty) {
         adminId = adminDoc.docs[0].id;
       } else {
         console.warn("No admin account found in database. Using fallback 'system_admin' for escrow.");
       }
-      
-      const baseAmount = amount; // e.g. 5000
+
+      const baseAmount = Number(amount); // e.g. 5000
       const commissionAmount = baseAmount * 0.15; // 15% charge
       const releaseAmount = baseAmount - commissionAmount; // Amount to give provider later
 
@@ -87,7 +96,8 @@ class StripeService {
         currency: "PKR",
         status: "pending_release",
         sender_id: userId,
-        receiver_id: null,
+        receiver_id: receiverId || null,
+        providerName: providerName || "",
         admin_id: adminId,
         appointment_id: appointmentId,
         description: customDescription || `Stripe Escrow payment for appointment ${appointmentId}`,
@@ -130,6 +140,30 @@ class StripeService {
       await updateDoc(transactionRef, { status });
     } catch (error) {
       console.error("Error updating transaction status: ", error);
+      throw error;
+    }
+  }
+
+  // Get escrow transactions for a provider (Lab/Nurse)
+  async getEscrowTransactionsByUser(providerId: string): Promise<any[]> {
+    try {
+      const q = query(
+        collection(db, "escrow_transactions"),
+        where("receiver_id", "==", providerId)
+      );
+      const snapshot = await getDocs(q);
+      const transactions: any[] = [];
+      snapshot.forEach((doc) => {
+        transactions.push({ id: doc.id, ...doc.data() });
+      });
+      // Sort in memory by date descending since we don't have composite index
+      return transactions.sort((a, b) => {
+        const da = a.createdAt?.seconds || 0;
+        const db = b.createdAt?.seconds || 0;
+        return db - da;
+      });
+    } catch (error) {
+      console.error("Error fetching escrow transactions:", error);
       throw error;
     }
   }

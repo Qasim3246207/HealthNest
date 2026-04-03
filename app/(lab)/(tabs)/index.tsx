@@ -6,7 +6,7 @@ import { LabInfo, useAuthContext } from "@/hooks/useFirebaseAuth";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     Animated,
     ScrollView,
@@ -17,12 +17,23 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 
 const LabDashboard = () => {
   const router = useRouter();
   const { user } = useAuthContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+
+  const [testRequests, setTestRequests] = useState<LabTestRequest[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    const unsubscribe = LabTestService.listenToLabTestRequests(user.uid, (requests) => {
+      setTestRequests(requests);
+    });
+    return () => unsubscribe();
+  }, [user]);
 
   useEffect(() => {
     Animated.parallel([
@@ -46,6 +57,15 @@ const LabDashboard = () => {
 
   const fullName =
     `${user?.firstname || ""} ${user?.lastname || ""}`.trim() || "Lab Admin";
+
+  const pendingCount = testRequests.filter(r => r.status === "pending").length;
+  const processingCount = testRequests.filter(r => r.status === "processing").length;
+  const completedCount = testRequests.filter(r => r.status === "completed" || r.status === "report_ready").length;
+  const totalTodayCount = testRequests.filter(r => {
+    const todayStr = new Date().toDateString();
+    const reqDate = r.createdAt?.toDate ? r.createdAt.toDate().toDateString() : new Date().toDateString();
+    return todayStr === reqDate;
+  }).length;
 
   return (
     <View style={styles.mainContainer}>
@@ -93,28 +113,28 @@ const LabDashboard = () => {
             <View style={styles.statsContainer}>
               <DashboardStatCard
                 title="Pending"
-                value="12"
+                value={pendingCount.toString()}
                 icon="time-outline"
                 color="#FF9800"
                 containerStyle={styles.statCardHalf}
               />
               <DashboardStatCard
                 title="Processing"
-                value="5"
+                value={processingCount.toString()}
                 icon="flask"
                 color="#9C27B0"
                 containerStyle={styles.statCardHalf}
               />
               <DashboardStatCard
                 title="Completed"
-                value="28"
+                value={completedCount.toString()}
                 icon="checkmark-circle"
                 color="#4CAF50"
                 containerStyle={styles.statCardHalf}
               />
               <DashboardStatCard
                 title="Total Today"
-                value="45"
+                value={totalTodayCount.toString()}
                 icon="analytics"
                 color={colors.primary}
                 containerStyle={styles.statCardHalf}

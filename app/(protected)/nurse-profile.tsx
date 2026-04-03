@@ -20,6 +20,9 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AppointmentCard from "@/component/AppointmentCard";
+import PaymentMethodModal from "@/component/ModalComponent/PaymentMethodModal";
+import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 
 const NurseProfile = () => {
   const router = useRouter();
@@ -28,6 +31,12 @@ const NurseProfile = () => {
   const toast = useToast();
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
+  
+  // Payment Modal States
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [pendingAppointment, setPendingAppointment] = useState<any>(null);
+  const [totalAmount, setTotalAmount] = useState<string>("0");
   const [hasAcceptedAppointment, setHasAcceptedAppointment] = useState(false);
 
   // Animation refs
@@ -169,6 +178,38 @@ const NurseProfile = () => {
         setIsBooking(false);
         return;
       }
+      
+      // Compute amount based on duration and hourly rate
+      let hours = 2; // Default for normal
+      if (appointmentData.duration === "half-day") hours = 4;
+      else if (appointmentData.duration === "full-day") hours = 8;
+      else if (appointmentData.duration === "night") hours = 12;
+      
+      const rate = parseFloat(nurse.hourlyRate.replace(/[^0-9.]/g, "")) || 0;
+      const amount = (rate * hours).toString();
+      
+      setTotalAmount(amount);
+      setPendingAppointment(appointmentData);
+      
+      setShowBookingModal(false);
+      setShowPaymentModal(true);
+      
+    } catch (error) {
+      toast.show({ type: "error", text1: "Failed to verify availability" });
+      console.error(error);
+    } finally {
+      setIsBooking(false);
+    }
+  };
+
+  const handlePaymentConfirm = async (paymentMethod: string) => {
+    if (!pendingAppointment) return;
+    
+    try {
+      setIsBooking(true);
+      setShowPaymentModal(false);
+      
+      const appointmentData = pendingAppointment;
 
       await AppointmentService.createAppointment({
         userId: user!.uid,
@@ -188,15 +229,29 @@ const NurseProfile = () => {
         hourlyRate: nurse.hourlyRate,
       });
 
-      setShowBookingModal(false);
-      toast.success("Appointment Requested Successfully");
-      setTimeout(() => router.push("/(protected)/(tabs)/appointment"), 1500);
+      import("@/services/NotificationService").then((module) => {
+        module.default.createNotification(
+          nurse.id,
+          "appointment",
+          "New Appointment Request",
+          `You have a new appointment request from ${user!.firstname} ${user!.lastname}.`,
+          { appointmentDate: appointmentData.date }
+        );
+      });
+
+      setShowSuccessModal(true);
+      
     } catch (error) {
-      toast.error("Failed to book appointment");
+      toast.show({ type: "error", text1: "Failed to book appointment" });
       console.error(error);
     } finally {
       setIsBooking(false);
     }
+  };
+
+  const handleSuccessClose = () => {
+    setShowSuccessModal(false);
+    router.push("/(protected)/(tabs)/appointment");
   };
 
   return (
@@ -396,22 +451,6 @@ const NurseProfile = () => {
             <View style={{ height: 100 }} />
           </Animated.View>
         </ScrollView>
-
-          {/* Bottom Action Bar */}
-          <View style={styles.bottomBar}>
-            <TouchableOpacity
-              style={[styles.chatIconButton, !hasAcceptedAppointment && styles.disabledChatIconButton]}
-              onPress={handleChatPress}
-              activeOpacity={0.7}
-              disabled={!hasAcceptedAppointment}
-            >
-              <Ionicons name="chatbubbles" size={24} color={hasAcceptedAppointment ? colors.primary : colors.gray} />
-            </TouchableOpacity>          <AppButton
-            title={`Book Now • ${nurse.hourlyRate}/hr`}
-            onPress={handleBookNow}
-            containerStyle={styles.bookButton}
-          />
-        </View>
       </SafeAreaView>
 
       <BookAppointmentModal
@@ -421,6 +460,27 @@ const NurseProfile = () => {
         nurseName={nurse.name}
         nurseSpecialization={nurse.specialization}
         hourlyRate={nurse.hourlyRate}
+      />
+      
+      <PaymentMethodModal
+        visible={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        onConfirm={handlePaymentConfirm}
+        totalAmount={`Rs. ${totalAmount}`}
+        providerId={nurse.id}
+        providerName={nurse.name}
+      />
+
+      <ConfirmationModal
+        visible={showSuccessModal}
+        onClose={handleSuccessClose}
+        onConfirm={handleSuccessClose}
+        onCancel={handleSuccessClose}
+        title="Booking Confirmed!"
+        message={`Your appointment with Nurse ${nurse.name} has been confirmed. We'll send you a confirmation email shortly.`}
+        confirmText="Done"
+        showCancelButton={false}
+        type="success"
       />
     </View>
   );

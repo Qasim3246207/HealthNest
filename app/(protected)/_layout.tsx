@@ -47,6 +47,7 @@ const _layout = () => {
         options={{ headerShown: false }}
       />
       <Stack.Screen name="payment-checkout" options={{ headerShown: false }} />
+      <Stack.Screen name="earnings" options={{ headerShown: false }} />
     </Stack>
   );
 };
