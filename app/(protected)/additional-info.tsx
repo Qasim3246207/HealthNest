@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Yup from "yup";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 
 const formatTime = (date: Date) =>
   date
@@ -68,8 +69,15 @@ const deliverySchema = Yup.object({
     .required("License number is required"),
 });
 
-// home_sampling uses chip-selected qualification & experience (no formik schema needed)
-const homeSamplingSchema = Yup.object({});
+// home_sampling uses chip-selected qualification & experience + vehicle info
+const homeSamplingSchema = Yup.object({
+  vehicleNumber: Yup.string()
+    .min(4, "Vehicle number must be at least 4 characters")
+    .required("Vehicle number is required"),
+  licenseNumber: Yup.string()
+    .min(5, "License number must be at least 5 characters")
+    .required("License number is required"),
+});
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const vehicleTypes = ["Bike", "Car", "Van", "Bicycle"];
@@ -118,7 +126,7 @@ const samplingExperiences = [
 const AdditionalInfoScreen = () => {
   const router = useRouter();
   const toast = useToast();
-  const { user, saveAdditionalInfo } = useAuthContext();
+  const { user, saveAdditionalInfo, logout } = useAuthContext();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedBloodGroup, setSelectedBloodGroup] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState("");
@@ -132,6 +140,7 @@ const AdditionalInfoScreen = () => {
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [location, setLocation] = useState<LocationData | null>(null);
   const [locationError, setLocationError] = useState<string | undefined>(
     undefined,
@@ -143,6 +152,7 @@ const AdditionalInfoScreen = () => {
   >(null);
 
   const role = user?.role || "user";
+  const isHomeSamplingDelivery = role === "delivery" && user?.deliveryBoyType === "home_sampling";
 
   const getSchema = () => {
     switch (role) {
@@ -151,7 +161,7 @@ const AdditionalInfoScreen = () => {
       case "lab":
         return labSchema;
       case "delivery":
-        return deliverySchema;
+        return isHomeSamplingDelivery ? homeSamplingSchema : deliverySchema;
       case "home_sampling":
         return homeSamplingSchema;
       default:
@@ -180,7 +190,10 @@ const AdditionalInfoScreen = () => {
           licenseNumber: "",
         };
       case "home_sampling":
-        return {};
+        return {
+          vehicleNumber: "",
+          licenseNumber: "",
+        };
       default:
         return {
           emergencyContact: "",
@@ -268,6 +281,33 @@ const AdditionalInfoScreen = () => {
         return;
       }
 
+      if (role === "delivery" && isHomeSamplingDelivery && !selectedQualification) {
+        toast.show({
+          type: "error",
+          text1: "Qualification Required",
+          text2: "Please select your qualification.",
+        });
+        return;
+      }
+
+      if (role === "delivery" && isHomeSamplingDelivery && !selectedExperience) {
+        toast.show({
+          type: "error",
+          text1: "Experience Required",
+          text2: "Please select your experience level.",
+        });
+        return;
+      }
+
+      if (role === "delivery" && isHomeSamplingDelivery && !homeSamplingCertImage) {
+        toast.show({
+          type: "error",
+          text1: "Certification Required",
+          text2: "Please upload your certification for approval.",
+        });
+        return;
+      }
+
       if (role === "home_sampling" && !selectedAvailability) {
         toast.show({
           type: "error",
@@ -303,8 +343,16 @@ const AdditionalInfoScreen = () => {
         } else if (role === "lab") {
           additionalData.homeSampling = homeSampling;
         } else if (role === "delivery") {
-          additionalData.vehicleType = selectedVehicle;
           additionalData.availability = selectedAvailability;
+          if (isHomeSamplingDelivery) {
+            additionalData.qualification = selectedQualification;
+            additionalData.experience = selectedExperience;
+            additionalData.certification = homeSamplingCertImage;
+            additionalData.deliveryBoyType = "home_sampling";
+            additionalData.vehicleType = selectedVehicle;
+          } else {
+            additionalData.vehicleType = selectedVehicle;
+          }
         } else if (role === "home_sampling") {
           additionalData.qualification = selectedQualification;
           additionalData.experience = selectedExperience;
@@ -313,6 +361,12 @@ const AdditionalInfoScreen = () => {
         }
 
         await saveAdditionalInfo(additionalData);
+
+        const needsApproval = role === "nurse" || isHomeSamplingDelivery;
+        if (needsApproval) {
+          setShowApprovalModal(true);
+          return;
+        }
 
         toast.show({
           type: "success",
@@ -928,6 +982,22 @@ const AdditionalInfoScreen = () => {
           )}
         </AppButton>
       </ScrollView>
+
+      {/* Approval Modal */}
+      <ConfirmationModal
+        visible={showApprovalModal}
+        onClose={() => {}}
+        onConfirm={async () => {
+          await logout();
+          router.replace("/(auth)");
+        }}
+        onCancel={() => {}}
+        title="Admin Approval Required"
+        message="Request sent to admin for approval. You will be able to start receiving requests after your profile is approved."
+        confirmText="Go to Login"
+        showCancelButton={false}
+        type="info"
+      />
     </SafeAreaView>
   );
 };

@@ -699,13 +699,15 @@ const LabBookingForm = () => {
           </ScrollView>
 
           {/* Bottom Button */}
-          <View style={styles.bottomContainer}>
-            <AppButton
-              title="Confirm Booking"
-              onPress={formik.handleSubmit}
-              disabled={!isFormValid()}
-            />
-          </View>
+          {selectedTestType !== "Home" && (
+            <View style={styles.bottomContainer}>
+              <AppButton
+                title="Confirm Booking"
+                onPress={formik.handleSubmit}
+                disabled={!isFormValid()}
+              />
+            </View>
+          )}
 
           <DateTimePickerModal
             isVisible={isDatePickerVisible}

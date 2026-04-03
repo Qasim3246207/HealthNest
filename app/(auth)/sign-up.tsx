@@ -54,6 +54,7 @@ const SignupSchema = Yup.object().shape({
     .matches(/^[0-9]{10}$/, "Enter valid 10-digit number")
     .required("Phone number is required"),
   role: Yup.string().required("Role is required"),
+  deliveryBoyType: Yup.string(),
   dateOfBirth: Yup.string().required("Date of birth is required"),
 });
 
@@ -64,8 +65,12 @@ const roleOptions = [
   { label: "User", value: "User" },
   { label: "Lab", value: "Lab" },
   { label: "Nurse", value: "Nurse" },
-  { label: "Medicine Delivery", value: "Medicine Delivery" },
-  { label: "Home Sampling", value: "Home Sampling" },
+  { label: "Delivery Boy", value: "Delivery Boy" },
+];
+
+const deliveryBoyTypeOptions = [
+  { label: "Medicine Delivery", value: "medicine_delivery" },
+  { label: "Home Sampling", value: "home_sampling" },
 ];
 
 // ----------------------
@@ -114,7 +119,7 @@ export default function SignupScreen() {
   const [countryCode, setCountryCode] = useState("+92");
   const [countryFlag, setCountryFlag] = useState("🇵🇰");
 
-  // Home sampling extra fields
+  // Home sampling extra fields (legacy state kept for UI compatibility)
   const [selectedQualification, setSelectedQualification] = useState("");
   const [selectedExperience, setSelectedExperience] = useState("");
   const [selectedAvailability, setSelectedAvailability] = useState("");
@@ -151,6 +156,7 @@ export default function SignupScreen() {
       password: "",
       confirmPassword: "",
       role: "",
+      deliveryBoyType: "",
       phoneNumber: "",
       dateOfBirth: "",
     },
@@ -161,50 +167,14 @@ export default function SignupScreen() {
 
     onSubmit: async (values, { setSubmitting }) => {
       try {
-        const isHS = values.role === "Home Sampling";
-
-        // Validate home sampling extra fields
-        if (isHS) {
-          if (!selectedQualification) {
-            showToast("Please select your qualification", "error");
-            return;
-          }
-          if (!selectedExperience) {
-            showToast("Please select your experience", "error");
-            return;
-          }
-          if (!selectedAvailability) {
-            showToast("Please select your availability", "error");
-            return;
-          }
-          if (!hsLocation) {
-            showToast("Please select your address", "error");
-            return;
-          }
+        const isDeliveryBoy = values.role === "Delivery Boy";
+        if (isDeliveryBoy && !values.deliveryBoyType) {
+          showToast("Please select delivery boy type", "error");
+          return;
         }
 
         const formattedPhone = `${countryCode}${values.phoneNumber}`;
         const payload: any = { ...values, phoneNumber: formattedPhone };
-
-        // Attach home sampling data if applicable
-        if (isHS) {
-          payload.homeSamplingData = {
-            qualification: selectedQualification,
-            experience: selectedExperience,
-            availability: selectedAvailability,
-            address: hsLocation!.address,
-            city: hsLocation!.city,
-            coordinates:
-              hsLocation!.latitude && hsLocation!.longitude
-                ? {
-                    latitude: hsLocation!.latitude,
-                    longitude: hsLocation!.longitude,
-                  }
-                : null,
-            certification: hsCertImage,
-            profileImage: null,
-          };
-        }
 
         const res = await register(payload);
         // After successful register, navigate to OTP verification screen so user sees verification flow
@@ -232,7 +202,7 @@ export default function SignupScreen() {
     isSubmitting,
   } = formik;
 
-  const isHomeSamplingRole = values.role === "Home Sampling";
+  const isDeliveryBoyRole = values.role === "Delivery Boy";
   const hasRequiredFields =
     values.firstname.trim().length > 0 &&
     values.lastname.trim().length > 0 &&
@@ -243,16 +213,12 @@ export default function SignupScreen() {
     values.dateOfBirth.trim().length > 0 &&
     values.phoneNumber.trim().length > 0;
 
-  const hasHomeSamplingRequiredFields =
-    !isHomeSamplingRole ||
-    (selectedQualification.trim().length > 0 &&
-      selectedExperience.trim().length > 0 &&
-      selectedAvailability.trim().length > 0 &&
-      !!hsLocation);
+  const hasDeliveryTypeRequiredField =
+    !isDeliveryBoyRole || values.deliveryBoyType.trim().length > 0;
 
   const canSubmit =
     hasRequiredFields &&
-    hasHomeSamplingRequiredFields &&
+    hasDeliveryTypeRequiredField &&
     Object.keys(errors).length === 0 &&
     !isSubmitting;
 
@@ -381,11 +347,35 @@ export default function SignupScreen() {
               isDropdown
               data={roleOptions}
               value={values.role}
-              onDropdownChange={(item) => setFieldValue("role", item.value)}
+              onDropdownChange={(item) => {
+                setFieldValue("role", item.value);
+                if (item.value !== "Delivery Boy") {
+                  setFieldValue("deliveryBoyType", "");
+                }
+              }}
               error={touched.role && errors.role ? errors.role : ""}
               placeholder="Select your role"
               RightIcon={DropDownIcon}
             />
+
+            {values.role === "Delivery Boy" && (
+              <FormInput
+                label="Delivery Boy Type"
+                isDropdown
+                data={deliveryBoyTypeOptions}
+                value={values.deliveryBoyType}
+                onDropdownChange={(item) =>
+                  setFieldValue("deliveryBoyType", item.value)
+                }
+                error={
+                  touched.deliveryBoyType && errors.deliveryBoyType
+                    ? (errors.deliveryBoyType as string)
+                    : ""
+                }
+                placeholder="Select delivery boy type"
+                RightIcon={DropDownIcon}
+              />
+            )}
 
             {/* DATE PICKER */}
             <View style={styles.datePickerContainer}>
@@ -448,8 +438,8 @@ export default function SignupScreen() {
               />
             )}
 
-            {/* HOME SAMPLING EXTRA FIELDS */}
-            {values.role === "Home Sampling" && (
+            {/* HOME SAMPLING EXTRA FIELDS (moved to Additional Info flow) */}
+            {false && values.role === "Home Sampling" && (
               <View style={styles.hsSectionContainer}>
                 <View style={styles.hsSectionHeader}>
                   <Ionicons
@@ -553,7 +543,7 @@ export default function SignupScreen() {
                     {hsCertImage ? (
                       <View style={styles.hsCertPreview}>
                         <Image
-                          source={{ uri: hsCertImage }}
+                          source={{ uri: hsCertImage as string }}
                           style={styles.hsCertImage}
                         />
                         <View style={styles.hsCertOverlay}>

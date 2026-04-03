@@ -110,10 +110,16 @@ const RequestMedicine = () => {
   // Fetch delivery/home sampling persons from Firebase with dynamic ratings
   const fetchDeliveryPersons = useCallback(async () => {
     try {
-      const roleFilter = isHomeSampling ? "Home Sampling" : "Medicine Delivery";
-      const users = await getAllUsers(roleFilter);
+      const users = await getAllUsers("delivery");
+      
+      // Additional filter for subtype
+      const subtypeFilteredUsers = users.filter((u: any) => {
+        if (isHomeSampling) return u.deliveryBoyType === "home_sampling";
+        return u.deliveryBoyType === "medicine_delivery" || u.deliveryBoyType === "delivery" || !u.deliveryBoyType;
+      });
+
       const deliveryData: DeliveryPerson[] = await Promise.all(
-        users
+        subtypeFilteredUsers
           .filter((user: User) => user.profileCompleted && user.additionalInfo)
           .map(async (user: User, index: number) => {
             const info = user.additionalInfo as DeliveryInfo | HomeSamplingInfo;
