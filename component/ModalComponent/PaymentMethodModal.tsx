@@ -1,12 +1,15 @@
 import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import PaymentService from "@/services/PaymentService";
+import StripeService from "@/services/StripeService";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
 import React, { useEffect, useState } from "react";
+import { useToast } from "@/component/Toast/ToastProvider";
 import {
     ActivityIndicator,
-    Alert,
     Image,
     Modal,
     ScrollView,
@@ -18,7 +21,7 @@ import {
 } from "react-native";
 import AppButton from "../AppButton";
 
-type PaymentMethod = "cash" | "card" | "jazzcash" | "easypaisa" | "bank" | "pay_later";
+export type PaymentMethod = "cash" | "stripe" | "easypaisa" | "bank" | "pay_later";
 
 interface PaymentOption {
   id: PaymentMethod;
@@ -46,7 +49,7 @@ interface PaymentMethodModalProps {
   totalAmount: string;
 }
 
-type ModalStep = "select" | "card_details" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
+type ModalStep = "select" | "stripe_webview" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
 
 const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   visible,
@@ -55,7 +58,10 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   totalAmount,
 }) => {
   const { user } = useAuthContext();
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
+  const { show } = useToast();
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(
+    null
+  );
   const [currentStep, setCurrentStep] = useState<ModalStep>("select");
   const [isBNPLApproved, setIsBNPLApproved] = useState(false);
   const [isBNPLCheckLoading, setIsBNPLCheckLoading] = useState(true);
@@ -69,6 +75,9 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   // Mobile wallet
   const [mobileNumber, setMobileNumber] = useState("");
   
+  // Stripe state
+  const [isStripeLoading, setIsStripeLoading] = useState(false);
+
   // Pay later verification
   const [cnicNumber, setCnicNumber] = useState("");
   const [cnicFrontImage, setCnicFrontImage] = useState<string | null>(null);
@@ -108,32 +117,25 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
 
   const paymentOptions: PaymentOption[] = [
     {
+      id: "stripe",
+      title: "Pay Securely with Stripe",
+      subtitle: "Visa, Mastercard, & Bank Accounts",
+      icon: <Ionicons name="shield-checkmark" size={26} color="#00C853" />,
+      iconBgColor: "#E8F5E9",
+    },
+    {
       id: "cash",
       title: "Cash on Visit",
-      subtitle: "Pay when sample is collected",
+      subtitle: "Pay directly at your location",
       icon: <MaterialCommunityIcons name="cash" size={26} color="#4CAF50" />,
-      iconBgColor: "#4CAF50",
-    },
-    {
-      id: "card",
-      title: "Credit/Debit Card",
-      subtitle: "Visa, Mastercard, UnionPay",
-      icon: <MaterialCommunityIcons name="credit-card-outline" size={26} color="#1976D2" />,
-      iconBgColor: "#1976D2",
-    },
-    {
-      id: "jazzcash",
-      title: "JazzCash",
-      subtitle: "Pay via JazzCash mobile wallet",
-      icon: <Text style={styles.walletIconText}>🎵</Text>,
-      iconBgColor: "#E31937",
+      iconBgColor: "#E8F5E9",
     },
     {
       id: "easypaisa",
-      title: "Easypaisa",
-      subtitle: "Pay via Easypaisa mobile wallet",
-      icon: <Text style={styles.walletIconText}>💚</Text>,
-      iconBgColor: "#00A651",
+      title: "Easypaisa Wallet",
+      subtitle: "Pay via Easypaisa mobile account",
+      icon: <Ionicons name="wallet-outline" size={26} color="#4CAF50" />,
+      iconBgColor: "#E8F5E9",
     },
     {
       id: "bank",
@@ -153,14 +155,15 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
 
   const handleMethodSelect = (method: PaymentMethod) => {
     setSelectedMethod(method);
-    
+
     switch (method) {
       case "cash":
         break;
-      case "card":
-        setCurrentStep("card_details");
+      case "stripe":
+        // Simulated Stripe Flow: Automatically confirming in test mode 
+        // Later we will put WebView for Stripe Checkout here
+        setCurrentStep("stripe_webview");
         break;
-      case "jazzcash":
       case "easypaisa":
         setCurrentStep("mobile_wallet");
         break;
@@ -173,29 +176,71 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (selectedMethod === "cash") {
       onConfirm(selectedMethod);
-    } else if (selectedMethod === "card") {
-      onConfirm(selectedMethod, { cardNumber, cardExpiry, cardName });
-    } else if (selectedMethod === "jazzcash" || selectedMethod === "easypaisa") {
+      resetModal();
+    } else if (selectedMethod === "stripe") {
+      try {
+        setIsStripeLoading(true);
+        // 1. Convert amount to number correctly (assuming totalAmount is string like "4,500" or similar)
+        const numericAmount = parseInt(totalAmount.replace(/\D/g, ""));
+
+        // amount in Paisa/Cents
+        const stripeAmount = numericAmount * 100;
+
+        // 2. Generate CheckOut URL and order ID
+        const orderId = `ORD-${Date.now()}`;
+
+        // Get Stripe Checkout URL from Firebase Functions
+        const checkoutUrl = await StripeService.getCheckoutUrl(stripeAmount, orderId);
+
+        // Generate dynamic Expo return URL to listen for success
+        const redirectUrl = Linking.createURL("payment-success");
+
+        // 4. Open in WebBrowser to properly catch the Expo deep link redirect back to the app!
+        const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
+
+        if (result.type === "success") {
+          // If the URL contains "cancel", it means user tapped Cancel & Return to merchant
+          if (result.url.includes("payment-cancel")) {
+             console.log("Checkout Cancelled: You did not complete the Stripe transaction.");
+          } else {
+             // 5. Create Escrow transaction for success
+             await StripeService.createEscrowTransaction(numericAmount, user?.uid || "guest", orderId, "Stripe Escrow");
+
+             // Avoid using Alert.alert since parent handles Toast
+             onConfirm(selectedMethod, { mode: "stripe_real", orderId, trackerToken: orderId });
+             resetModal();
+          }
+        } else if (result.type === "cancel") {
+          // Handled manually dismissed browser
+          console.log("Cancelled: Checkout browser was closed.");
+        }
+      } catch (error) {
+        console.error("Stripe Initialization Error", error);
+        // Avoid Alert.alert
+      } finally {
+        setIsStripeLoading(false);
+      }
+    } else if (selectedMethod === "easypaisa") {
       onConfirm(selectedMethod, { mobileNumber });
+      resetModal();
     } else if (selectedMethod === "bank") {
       onConfirm(selectedMethod);
+      resetModal();
     } else if (selectedMethod === "pay_later") {
-      onConfirm(selectedMethod, { 
-        cnicNumber, 
+      onConfirm(selectedMethod, {
+        cnicNumber,
         cnicFrontImage,
         cnicBackImage,
         selfieImage,
-        emergencyContact, 
-        employerName 
+        emergencyContact,
+        employerName
       } as PayLaterVerificationData);
+      resetModal();
     }
-    resetModal();
-  };
-
-  const resetModal = () => {
+  };  const resetModal = () => {
     setSelectedMethod(null);
     setCurrentStep("select");
     setCardNumber("");
@@ -268,7 +313,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         // For selfie, use camera
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert("Permission Required", "Camera permission is required for selfie capture");
+          show({ type: "error", text1: "Permission Required", text2: "Camera permission is required for selfie capture" });
           setIsUploadingImage(false);
           return;
         }
@@ -287,7 +332,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         // For CNIC, use gallery
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert("Permission Required", "Gallery permission is required to upload CNIC");
+          show({ type: "error", text1: "Permission Required", text2: "Gallery permission is required to upload CNIC" });
           setIsUploadingImage(false);
           return;
         }
@@ -309,7 +354,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
       }
     } catch (error) {
       console.error("Error picking image:", error);
-      Alert.alert("Error", "Failed to capture image. Please try again.");
+      show({ type: "error", text1: "Error", text2: "Failed to capture image. Please try again." });
     } finally {
       setIsUploadingImage(false);
     }
@@ -337,11 +382,7 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
               activeOpacity={isDisabled ? 1 : 0.7}
               onPress={() => {
                 if (isDisabled) {
-                  Alert.alert(
-                    "BNPL Not Approved",
-                    "Your Buy Now Pay Later application has not been approved yet. Please apply for BNPL in your profile settings or wait for admin approval.",
-                    [{ text: "OK" }]
-                  );
+                  show({ type: "warning", text1: "BNPL Not Approved", text2: "Your Buy Now Pay Later application has not been approved yet." });
                   return;
                 }
                 handleMethodSelect(option.id);
@@ -389,95 +430,39 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     </>
   );
 
-  const renderCardDetails = () => (
-    <ScrollView style={styles.formContainer} showsVerticalScrollIndicator={false}>
+  const renderStripeWebView = () => (
+    <View style={styles.formContainer}>
       <View style={styles.formHeader}>
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.black} />
         </TouchableOpacity>
-        <Text style={styles.formTitle}>Card Details</Text>
+        <Text style={styles.formTitle}>Pay Securely with Stripe</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={styles.cardIcons}>
-        <Image 
-          source={{ uri: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/200px-Visa_Inc._logo.svg.png" }}
-          style={styles.cardBrandIcon}
-          resizeMode="contain"
-        />
-        <Image 
-          source={{ uri: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/200px-Mastercard-logo.svg.png" }}
-          style={styles.cardBrandIcon}
-          resizeMode="contain"
-        />
-      </View>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Card Number</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="1234 5678 9012 3456"
-          placeholderTextColor={colors.gray}
-          value={cardNumber}
-          onChangeText={(text) => setCardNumber(formatCardNumber(text))}
-          keyboardType="number-pad"
-          maxLength={19}
-        />
-      </View>
-
-      <View style={styles.row}>
-        <View style={[styles.inputGroup, { flex: 1 }]}>
-          <Text style={styles.inputLabel}>Expiry Date</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="MM/YY"
-            placeholderTextColor={colors.gray}
-            value={cardExpiry}
-            onChangeText={(text) => setCardExpiry(formatExpiry(text))}
-            keyboardType="number-pad"
-            maxLength={5}
-          />
+      <View style={styles.stripeMockContainer}>
+        <Ionicons name="shield-checkmark" size={60} color="#00C853" style={{ marginBottom: 15 }} />
+        <Text style={styles.stripeMockTitle}>Redirecting to Stripe Checkout</Text>
+        <Text style={styles.stripeMockSubtitle}>Please do not close the app while we securely connect you.</Text>
+        
+        <View style={styles.secureNote}>
+          <Ionicons name="lock-closed" size={16} color={colors.primary} />
+          <Text style={styles.secureText}>Powered by Stripe (PCI-DSS Compliant)</Text>
         </View>
-        <View style={{ width: 12 }} />
-        <View style={[styles.inputGroup, { flex: 1 }]}>
-          <Text style={styles.inputLabel}>CVV</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="123"
-            placeholderTextColor={colors.gray}
-            value={cardCvv}
-            onChangeText={setCvv}
-            keyboardType="number-pad"
-            maxLength={4}
-            secureTextEntry
-          />
-        </View>
-      </View>
 
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Cardholder Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Name on card"
-          placeholderTextColor={colors.gray}
-          value={cardName}
-          onChangeText={setCardName}
-          autoCapitalize="words"
-        />
+        {isStripeLoading ? (
+          <ActivityIndicator size="large" color="#00C853" style={{ marginTop: 30 }} />
+        ) : (
+          <View style={{ width: '100%', marginTop: 20 }}>
+            <AppButton
+              title={`Confirm Stripe Transaction of ${totalAmount}`}
+              onPress={handleConfirm}
+              style={{ marginBottom: 10 }}
+            />
+          </View>
+        )}
       </View>
-
-      <View style={styles.secureNote}>
-        <Ionicons name="lock-closed" size={16} color={colors.primary} />
-        <Text style={styles.secureText}>Your card details are encrypted and secure</Text>
-      </View>
-
-      <AppButton
-        title={`Pay ${totalAmount}`}
-        onPress={handleConfirm}
-        disabled={!isCardValid}
-      />
-      <View style={{ height: 30 }} />
-    </ScrollView>
+    </View>
   );
 
   const renderMobileWallet = () => (
@@ -486,15 +471,13 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.black} />
         </TouchableOpacity>
-        <Text style={styles.formTitle}>
-          {selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} Payment
-        </Text>
+        <Text style={styles.formTitle}>Easypaisa Payment</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={[styles.walletBanner, { backgroundColor: selectedMethod === "jazzcash" ? "#E31937" + "15" : "#00A651" + "15" }]}>
-        <Text style={[styles.walletBannerText, { color: selectedMethod === "jazzcash" ? "#E31937" : "#00A651" }]}>
-          {selectedMethod === "jazzcash" ? "🎵 JazzCash" : "💚 Easypaisa"}
+      <View style={[styles.walletBanner, { backgroundColor: "#00A651" + "15" }]}>
+        <Text style={[styles.walletBannerText, { color: "#00A651" }]}>
+          💚 Easypaisa
         </Text>
       </View>
 
@@ -515,12 +498,12 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
         <Text style={styles.instructionTitle}>How to pay:</Text>
         <Text style={styles.instructionText}>1. Enter your registered mobile number</Text>
         <Text style={styles.instructionText}>2. You'll receive a payment request</Text>
-        <Text style={styles.instructionText}>3. Open your {selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} app</Text>
+        <Text style={styles.instructionText}>3. Open your Easypaisa app</Text>
         <Text style={styles.instructionText}>4. Approve the payment request</Text>
       </View>
 
       <AppButton
-        title={`Pay ${totalAmount} via ${selectedMethod === "jazzcash" ? "JazzCash" : "Easypaisa"}`}
+        title={`Pay ${totalAmount} via Easypaisa`}
         onPress={handleConfirm}
         disabled={!isMobileValid}
       />
@@ -745,8 +728,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     switch (currentStep) {
       case "select":
         return renderPaymentOptions();
-      case "card_details":
-        return renderCardDetails();
+      case "stripe_webview":
+        return renderStripeWebView();
       case "mobile_wallet":
         return renderMobileWallet();
       case "bank_transfer":
@@ -1150,5 +1133,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: Fonts.regular,
     color: colors.gray,
+  },
+  stripeMockContainer: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: '#F8FAF9', // Stripe subtle tint
+    alignItems: 'center',
+    marginVertical: 10,
+    gap: 8,
+  },
+  stripeMockTitle: {
+    fontSize: 16,
+    fontFamily: Fonts.semiBold,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  stripeMockSubtitle: {
+    fontSize: 12,
+    fontFamily: Fonts.regular,
+    color: colors.gray,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
 });

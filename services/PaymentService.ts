@@ -14,7 +14,7 @@ import {
 import NotificationService from "./NotificationService";
 
 // Payment Types
-export type PaymentMethod = "card" | "bnpl" | "wallet" | "cash";
+export type PaymentMethod = "card" | "bnpl" | "wallet" | "cash" | "cashmaal";
 export type PaymentStatus = "pending" | "processing" | "completed" | "failed" | "refunded";
 export type BNPLStatus = "pending" | "approved" | "rejected" | "active" | "completed" | "defaulted";
 
