@@ -1,9 +1,49 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendOTPSMS = exports.resetPasswordWithOTP = void 0;
+exports.deleteMyAccount = exports.sendPasswordResetOTP = exports.sendOTPSMS = exports.resetPasswordWithOTP = exports.createStripeCheckout = void 0;
 const admin = require("firebase-admin");
 const functions = require("firebase-functions");
+const stripe_1 = require("stripe");
 admin.initializeApp();
+const stripe = new stripe_1.default("sk_test_51THuc768t4KLuIXzHzoCJX3UIRVhebsOkUACPa1zLMfRWYThZOyeSACgK6kyxpNZIDTCZ7YsKug90UiC9WNgCGVI008twzfKzY", {
+    apiVersion: "2026-03-25.dahlia",
+});
+exports.createStripeCheckout = functions.https.onCall(async (data, context) => {
+    try {
+        const { amount, currency, returnUrl, cancelUrl, orderId, userId } = data;
+        // Create Stripe Checkout Session
+        const session = await stripe.checkout.sessions.create({
+            payment_method_types: ['card'],
+            line_items: [
+                {
+                    price_data: {
+                        currency: currency || 'pkr',
+                        product_data: {
+                            name: 'HealthNest Premium Service',
+                            description: `Order ID: ${orderId}`,
+                        },
+                        unit_amount: amount, // Amount should be in smaller units (e.g., paise)
+                    },
+                    quantity: 1,
+                },
+            ],
+            mode: 'payment',
+            success_url: returnUrl,
+            cancel_url: cancelUrl,
+            client_reference_id: userId,
+            metadata: { orderId: orderId, userId: userId },
+        });
+        return {
+            success: true,
+            url: session.url,
+            sessionId: session.id,
+        };
+    }
+    catch (error) {
+        console.error("Stripe Checkout Error:", error);
+        throw new functions.https.HttpsError("internal", error.message);
+    }
+});
 /**
  * Cloud Function to update user password after OTP verification
  * This uses Firebase Admin SDK which can update passwords without the old password
@@ -105,5 +145,93 @@ exports.sendOTPSMS = functions.https.onCall(async (data, context) => {
         success: true,
         message: "OTP sent successfully",
     };
+});
+/**
+ * Callable Cloud Function: find user by phone and generate password-reset OTP
+ * Runs with admin privileges so clients don't need read access to the users collection
+ */
+exports.sendPasswordResetOTP = functions.https.onCall(async (data, context) => {
+    var _a, _b;
+    const { phoneNumber } = data;
+    if (!phoneNumber) {
+        throw new functions.https.HttpsError('invalid-argument', 'Phone number is required');
+    }
+    try {
+        // Normalize phone key for storage (digits-only)
+        const digitsOnly = String(phoneNumber).replace(/\D+/g, '');
+        // Query users collection for matching phoneNumber field
+        const usersSnapshot = await admin.firestore().collection('users')
+            .where('phoneNumber', '==', phoneNumber)
+            .get();
+        // Try digits-only fallback if no match
+        if (usersSnapshot.empty) {
+            const alt = await admin.firestore().collection('users')
+                .where('phoneNumber', '==', digitsOnly)
+                .get();
+            if (!alt.empty) {
+                usersSnapshot.docs.push(...alt.docs);
+            }
+        }
+        if (usersSnapshot.empty) {
+            throw new functions.https.HttpsError('not-found', 'No account found with this phone number');
+        }
+        const userDoc = usersSnapshot.docs[0];
+        // Generate 6-digit OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        // Store OTP in a secure server-side collection with TTL/metadata
+        const otpDocRef = admin.firestore().collection('passwordResetOTPs').doc(digitsOnly);
+        await otpDocRef.set({
+            phoneNumber: phoneNumber,
+            uid: userDoc.id,
+            email: ((_a = userDoc.data()) === null || _a === void 0 ? void 0 : _a.email) || null,
+            otp,
+            verified: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        // Optionally: integrate with SMS provider here (Twilio) — omitted for dev
+        console.log('🔐 PASSWORD RESET OTP (server):', otp, 'for', phoneNumber);
+        return { success: true, otp, uid: userDoc.id, email: ((_b = userDoc.data()) === null || _b === void 0 ? void 0 : _b.email) || null };
+    }
+    catch (error) {
+        console.error('sendPasswordResetOTP function error:', error);
+        if (error instanceof functions.https.HttpsError)
+            throw error;
+        throw new functions.https.HttpsError('internal', 'Failed to generate OTP');
+    }
+});
+/**
+ * Callable Cloud Function: permanently delete authenticated user's account data
+ * Deletes users/{uid}, pendingUsers/{uid}, publicPhoneIndex/{digits} and Firebase Auth user.
+ */
+exports.deleteMyAccount = functions.https.onCall(async (data, context) => {
+    var _a, _b;
+    if (!((_a = context.auth) === null || _a === void 0 ? void 0 : _a.uid)) {
+        throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
+    }
+    const uid = context.auth.uid;
+    const payloadDigits = String((data === null || data === void 0 ? void 0 : data.phoneDigits) || "").replace(/\D+/g, "");
+    try {
+        const db = admin.firestore();
+        let phoneDigits = payloadDigits;
+        const userRef = db.collection("users").doc(uid);
+        const userSnap = await userRef.get();
+        if (!phoneDigits && userSnap.exists) {
+            const profilePhone = String(((_b = userSnap.data()) === null || _b === void 0 ? void 0 : _b.phoneNumber) || "");
+            phoneDigits = profilePhone.replace(/\D+/g, "");
+        }
+        const batch = db.batch();
+        batch.delete(userRef);
+        batch.delete(db.collection("pendingUsers").doc(uid));
+        if (phoneDigits) {
+            batch.delete(db.collection("publicPhoneIndex").doc(phoneDigits));
+        }
+        await batch.commit();
+        await admin.auth().deleteUser(uid);
+        return { success: true, uid };
+    }
+    catch (error) {
+        console.error("deleteMyAccount error:", error);
+        throw new functions.https.HttpsError("internal", (error === null || error === void 0 ? void 0 : error.message) || "Failed to permanently delete account.");
+    }
 });
 //# sourceMappingURL=index.js.map

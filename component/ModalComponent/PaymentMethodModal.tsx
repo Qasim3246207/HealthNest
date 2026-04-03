@@ -1,7 +1,7 @@
 import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import PaymentService from "@/services/PaymentService";
-import SafepayService from "@/services/SafepayService";
+import StripeService from "@/services/StripeService";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as WebBrowser from "expo-web-browser";
@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import AppButton from "../AppButton";
 
-export type PaymentMethod = "cash" | "safepay" | "easypaisa" | "bank" | "pay_later";
+export type PaymentMethod = "cash" | "stripe" | "easypaisa" | "bank" | "pay_later";
 
 interface PaymentOption {
   id: PaymentMethod;
@@ -49,7 +49,7 @@ interface PaymentMethodModalProps {
   totalAmount: string;
 }
 
-type ModalStep = "select" | "safepay_webview" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
+type ModalStep = "select" | "stripe_webview" | "mobile_wallet" | "bank_transfer" | "pay_later_form";
 
 const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   visible,
@@ -72,8 +72,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
   // Mobile wallet
   const [mobileNumber, setMobileNumber] = useState("");
   
-  // SafePay state
-  const [isSafepayLoading, setIsSafepayLoading] = useState(false);
+  // Stripe state
+  const [isStripeLoading, setIsStripeLoading] = useState(false);
 
   // Pay later verification
   const [cnicNumber, setCnicNumber] = useState("");
@@ -114,8 +114,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
 
   const paymentOptions: PaymentOption[] = [
     {
-      id: "safepay",
-      title: "Pay Securely with Safepay",
+      id: "stripe",
+      title: "Pay Securely with Stripe",
       subtitle: "Visa, Mastercard, & Bank Accounts",
       icon: <Ionicons name="shield-checkmark" size={26} color="#00C853" />,
       iconBgColor: "#E8F5E9",
@@ -156,10 +156,10 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     switch (method) {
       case "cash":
         break;
-      case "safepay":
-        // Simulated Safepay Flow: Automatically confirming in test mode 
-        // Later we will put WebView for Safepay Checkout here
-        setCurrentStep("safepay_webview");
+      case "stripe":
+        // Simulated Stripe Flow: Automatically confirming in test mode 
+        // Later we will put WebView for Stripe Checkout here
+        setCurrentStep("stripe_webview");
         break;
       case "easypaisa":
         setCurrentStep("mobile_wallet");
@@ -177,51 +177,37 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     if (selectedMethod === "cash") {
       onConfirm(selectedMethod);
       resetModal();
-    } else if (selectedMethod === "safepay") {
+    } else if (selectedMethod === "stripe") {
       try {
-        setIsSafepayLoading(true);
+        setIsStripeLoading(true);
         // 1. Convert amount to number correctly (assuming totalAmount is string like "4,500" or similar)
         const numericAmount = parseInt(totalAmount.replace(/\D/g, ""));
-        
-        // Safepay EXPECTS payment in lowest denomination (Paisa). If numericAmount is 2000 -> pass 200000
-        // Small amounts or wrong denominations instantly trigger a 'Tokenize Card' silent decline in their engine!
-        const safepayAmount = numericAmount * 100;
 
-        // 2. Init Tracker on Safepay
-        const trackerToken = await SafepayService.createOrderTracker(safepayAmount, "PKR");
-        
-        // 3. Generate CheckOut URL and order ID
+        // amount in Paisa/Cents
+        const stripeAmount = numericAmount * 100;
+
+        // 2. Generate CheckOut URL and order ID
         const orderId = `ORD-${Date.now()}`;
 
-        // Generate dynamic Expo return URLs that work flawlessly whether in Expo Go or compiled App
-        const redirectUrl = Linking.createURL("payment-success", { queryParams: { order_id: orderId } });
-        const cancelUrl = Linking.createURL("payment-cancel", { queryParams: { order_id: orderId } });
+        // Get Stripe Checkout URL from Firebase Functions
+        const checkoutUrl = await StripeService.getCheckoutUrl(stripeAmount, orderId);
 
-        const checkoutUrl = SafepayService.getCheckoutUrl(trackerToken, orderId, redirectUrl, cancelUrl);
+        // Generate dynamic Expo return URL to listen for success
+        const redirectUrl = Linking.createURL("payment-success");
 
         // 4. Open in WebBrowser to properly catch the Expo deep link redirect back to the app!
-        // We are using `openAuthSessionAsync` because it naturally listens for the `redirectUrl` and instantly closes the browser.
         const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
 
         if (result.type === "success") {
           // If the URL contains "cancel", it means user tapped Cancel & Return to merchant
           if (result.url.includes("payment-cancel")) {
-             Alert.alert("Checkout Cancelled", "You did not complete the Safepay transaction.");
+             Alert.alert("Checkout Cancelled", "You did not complete the Stripe transaction.");
           } else {
              // 5. Create Escrow transaction for success
-             await SafepayService.createEscrowTransaction({
-               trackerToken,
-               providerId: "dummy_provider", 
-               providerName: "HealthNest Provider",
-               userId: user?.uid || "guest",
-               amount: numericAmount, // Save normal PKR back
-               commission: 15, // 15% commission template
-               status: "pending_release",
-               paymentMethod: "safepay"
-             });
+             await StripeService.createEscrowTransaction(numericAmount, user?.uid || "guest", orderId, "Stripe Escrow");
 
-             Alert.alert("Payment Received", "Payment has been held in SafePay Escrow securely.");
-             onConfirm(selectedMethod, { mode: "safepay_real", orderId, trackerToken });
+             Alert.alert("Payment Received", "Payment has been held in Escrow securely.");
+             onConfirm(selectedMethod, { mode: "stripe_real", orderId, trackerToken: orderId });
              resetModal();
           }
         } else if (result.type === "cancel") {
@@ -229,10 +215,10 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
           Alert.alert("Cancelled", "Checkout browser was closed.");
         }
       } catch (error) {
-        console.error("Safepay Initialization Error", error);
-        Alert.alert("Checkout Failed", "Could not initialize Safepay session");
+        console.error("Stripe Initialization Error", error);
+        Alert.alert("Checkout Failed", "Could not initialize Stripe session. Check your Stripe Secret Key.");
       } finally {
-        setIsSafepayLoading(false);
+        setIsStripeLoading(false);
       }
     } else if (selectedMethod === "easypaisa") {
       onConfirm(selectedMethod, { mobileNumber });
@@ -445,32 +431,32 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     </>
   );
 
-  const renderSafepayWebView = () => (
+  const renderStripeWebView = () => (
     <View style={styles.formContainer}>
       <View style={styles.formHeader}>
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.black} />
         </TouchableOpacity>
-        <Text style={styles.formTitle}>Pay Securely with Safepay</Text>
+        <Text style={styles.formTitle}>Pay Securely with Stripe</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={styles.safepayMockContainer}>
+      <View style={styles.stripeMockContainer}>
         <Ionicons name="shield-checkmark" size={60} color="#00C853" style={{ marginBottom: 15 }} />
-        <Text style={styles.safepayMockTitle}>Redirecting to Safepay Checkout</Text>
-        <Text style={styles.safepayMockSubtitle}>Please do not close the app while we securely connect you.</Text>
+        <Text style={styles.stripeMockTitle}>Redirecting to Stripe Checkout</Text>
+        <Text style={styles.stripeMockSubtitle}>Please do not close the app while we securely connect you.</Text>
         
         <View style={styles.secureNote}>
           <Ionicons name="lock-closed" size={16} color={colors.primary} />
-          <Text style={styles.secureText}>Powered by Safepay (PCI-DSS Compliant)</Text>
+          <Text style={styles.secureText}>Powered by Stripe (PCI-DSS Compliant)</Text>
         </View>
 
-        {isSafepayLoading ? (
+        {isStripeLoading ? (
           <ActivityIndicator size="large" color="#00C853" style={{ marginTop: 30 }} />
         ) : (
           <View style={{ width: '100%', marginTop: 20 }}>
             <AppButton
-              title={`Confirm Safepay Transaction of ${totalAmount}`}
+              title={`Confirm Stripe Transaction of ${totalAmount}`}
               onPress={handleConfirm}
               style={{ marginBottom: 10 }}
             />
@@ -743,8 +729,8 @@ const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
     switch (currentStep) {
       case "select":
         return renderPaymentOptions();
-      case "safepay_webview":
-        return renderSafepayWebView();
+      case "stripe_webview":
+        return renderStripeWebView();
       case "mobile_wallet":
         return renderMobileWallet();
       case "bank_transfer":
@@ -1149,23 +1135,23 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     color: colors.gray,
   },
-  safepayMockContainer: {
+  stripeMockContainer: {
     padding: 16,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: '#F8FAF9', // Safepay subtle tint
+    backgroundColor: '#F8FAF9', // Stripe subtle tint
     alignItems: 'center',
     marginVertical: 10,
     gap: 8,
   },
-  safepayMockTitle: {
+  stripeMockTitle: {
     fontSize: 16,
     fontFamily: Fonts.semiBold,
     color: colors.text,
     textAlign: 'center',
   },
-  safepayMockSubtitle: {
+  stripeMockSubtitle: {
     fontSize: 12,
     fontFamily: Fonts.regular,
     color: colors.gray,

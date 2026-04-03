@@ -1,7 +1,50 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
+import Stripe from "stripe";
 
 admin.initializeApp();
+
+const stripe = new Stripe("sk_test_51THuc768t4KLuIXzHzoCJX3UIRVhebsOkUACPa1zLMfRWYThZOyeSACgK6kyxpNZIDTCZ7YsKug90UiC9WNgCGVI008twzfKzY", {
+  apiVersion: "2026-03-25.dahlia",
+});
+
+export const createStripeCheckout = functions.https.onCall(async (data, context) => {
+  try {
+    const { amount, currency, returnUrl, cancelUrl, orderId, userId } = data;
+    
+    // Create Stripe Checkout Session
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ['card'],
+      line_items: [
+        {
+          price_data: {
+            currency: currency || 'pkr',
+            product_data: {
+              name: 'HealthNest Premium Service',
+              description: `Order ID: ${orderId}`,
+            },
+            unit_amount: amount, // Amount should be in smaller units (e.g., paise)
+          },
+          quantity: 1,
+        },
+      ],
+      mode: 'payment',
+      success_url: returnUrl,
+      cancel_url: cancelUrl,
+      client_reference_id: userId,
+      metadata: { orderId: orderId, userId: userId },
+    });
+
+    return {
+      success: true,
+      url: session.url,
+      sessionId: session.id,
+    };
+  } catch (error: any) {
+    console.error("Stripe Checkout Error:", error);
+    throw new functions.https.HttpsError("internal", error.message);
+  }
+});
 
 /**
  * Cloud Function to update user password after OTP verification

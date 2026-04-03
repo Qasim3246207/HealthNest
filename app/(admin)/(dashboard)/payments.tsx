@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import SectionHeader from "@/component/SectionHeader";
 import AppButton from "@/component/AppButton";
-import SafepayService, { EscrowTransaction } from "@/services/SafepayService";
+import StripeService, { EscrowTransaction } from "@/services/StripeService";
 
 export default function AdminPaymentsScreen() {
   const [filter, setFilter] = useState<"all" | "pending_release" | "completed">("all");
@@ -24,7 +24,7 @@ export default function AdminPaymentsScreen() {
 
   const fetchTransactions = async () => {
     setLoading(true);
-    const data = await SafepayService.getAllAdminTransactions();
+      const data = await StripeService.getAllAdminTransactions();
     setTransactions(data);
     setLoading(false);
   };
@@ -32,7 +32,7 @@ export default function AdminPaymentsScreen() {
   const handleReleasePayment = async (item: EscrowTransaction) => {
     try {
       if (!item.id) return;
-      await SafepayService.updateTransactionStatus(item.id, "completed");
+        await StripeService.updateTransactionStatus(item.id, "completed");
       alert(`Released to ${item.providerName}`);
       fetchTransactions(); // Refresh data
     } catch (error) {
