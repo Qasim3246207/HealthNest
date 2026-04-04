@@ -90,13 +90,13 @@ const _layout = () => {
       label: "Records",
       icon: "document-text-outline" as const,
       iconFilled: "document-text" as const,
+      badge: notificationBadge > 0 ? notificationBadge : undefined,
     },
     {
       name: "profile",
       label: "Profile",
       icon: "person-outline" as const,
       iconFilled: "person" as const,
-      badge: notificationBadge > 0 ? notificationBadge : undefined,
     },
   ];
 

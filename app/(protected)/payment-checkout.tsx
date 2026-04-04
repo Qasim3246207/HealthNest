@@ -301,7 +301,7 @@ const PaymentCheckoutScreen = () => {
                           </Text>
                           {isBNPL && isDisabled && (
                             <Text style={{ fontSize: 10, color: colors.danger, marginTop: 2 }}>
-                              Requires admin approval
+                              Requires identity verification approval
                             </Text>
                           )}
                         </View>

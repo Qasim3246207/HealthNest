@@ -841,8 +841,9 @@ export const AuthProvider = ({ children }: any) => {
   const convertLocalUriToDataUrl = async (uri: string): Promise<string | null> => {
     try {
       if (uri.startsWith("data:image")) return uri;
-      const file = new FileSystem.File(uri);
-      const base64 = await file.base64();
+      const base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: "base64",
+      });
       return `data:image/jpeg;base64,${base64}`;
     } catch (error) {
       console.warn("Failed to convert local image to base64:", error);
@@ -903,33 +904,29 @@ export const AuthProvider = ({ children }: any) => {
           (updatedCertification.startsWith("data:") && !updatedCertification.startsWith("data:image")) ||
           (!updatedCertification.startsWith("http") && !updatedCertification.startsWith("data:image")))
       ) {
-        try {
-          const blob: any = await new Promise((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.onload = function() { resolve(xhr.response); };
-            xhr.onerror = function() { reject(new TypeError("Network request failed")); };
-            xhr.responseType = "blob";
-            xhr.open("GET", updatedCertification, true);
-            xhr.send(null);
-          });
-          const fileName = `certifications/${uid}_${Date.now()}.jpg`;
-          const imageRef = ref(storage, fileName);
-          await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
-          updatedCertification = await getDownloadURL(imageRef);
-          (info as any).certification = updatedCertification;
-        } catch (uploadError) {
-          console.error("Error uploading certification image:", uploadError);
-          if (
-            updatedCertification.startsWith("file://") ||
-            updatedCertification.startsWith("content://")
-          ) {
-            const fallbackCertification = await convertLocalUriToDataUrl(
-              updatedCertification,
-            );
-            if (fallbackCertification) {
-              updatedCertification = fallbackCertification;
-              (info as any).certification = fallbackCertification;
-            }
+        // Convert to base64 first (more reliable than Firebase Storage)
+        const base64Image = await convertLocalUriToDataUrl(updatedCertification);
+        if (base64Image) {
+          updatedCertification = base64Image;
+          (info as any).certification = base64Image;
+        } else {
+          // Fallback: try Firebase Storage upload
+          try {
+            const blob: any = await new Promise((resolve, reject) => {
+              const xhr = new XMLHttpRequest();
+              xhr.onload = function() { resolve(xhr.response); };
+              xhr.onerror = function() { reject(new TypeError("Network request failed")); };
+              xhr.responseType = "blob";
+              xhr.open("GET", updatedCertification, true);
+              xhr.send(null);
+            });
+            const fileName = `certifications/${uid}_${Date.now()}.jpg`;
+            const imageRef = ref(storage, fileName);
+            await uploadBytes(imageRef, blob, { contentType: "image/jpeg" });
+            updatedCertification = await getDownloadURL(imageRef);
+            (info as any).certification = updatedCertification;
+          } catch (uploadError) {
+            console.error("Error uploading certification image:", uploadError);
           }
         }
       }

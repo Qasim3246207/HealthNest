@@ -106,13 +106,15 @@ const specializations = [
 ];
 
 const samplingQualifications = [
-  "Phlebotomy Certified",
-  "MLT (Medical Lab Technician)",
+  "Matric",
+  "Intermediate",
+  "Bachelor's",
+  "Master's",
   "DMLT",
   "B.Sc. MLT",
+  "Phlebotomy Certified",
   "Nursing Diploma",
   "Paramedic",
-  "Other",
 ];
 
 const samplingExperiences = [
@@ -308,6 +310,15 @@ const AdditionalInfoScreen = () => {
         return;
       }
 
+      if (role === "home_sampling" && !homeSamplingCertImage) {
+        toast.show({
+          type: "error",
+          text1: "Certification Required",
+          text2: "Please upload your home sampling certification.",
+        });
+        return;
+      }
+
       if (role === "home_sampling" && !selectedAvailability) {
         toast.show({
           type: "error",
@@ -362,7 +373,7 @@ const AdditionalInfoScreen = () => {
 
         await saveAdditionalInfo(additionalData);
 
-        const needsApproval = role === "nurse" || isHomeSamplingDelivery;
+        const needsApproval = role === "nurse" || isHomeSamplingDelivery || role === "home_sampling";
         if (needsApproval) {
           setShowApprovalModal(true);
           return;
@@ -836,6 +847,46 @@ const AdditionalInfoScreen = () => {
 
   const renderHomeSamplingFields = () => (
     <>
+      {/* Vehicle Information */}
+      {renderSelectOption(
+        vehicleTypes,
+        selectedVehicle,
+        setSelectedVehicle,
+        "Vehicle Type",
+      )}
+
+      <FormInput
+        value={values.vehicleNumber as string}
+        onChangeText={handleChange("vehicleNumber")}
+        onBlur={handleBlur("vehicleNumber")}
+        placeholder="Vehicle Number"
+        autoCapitalize="characters"
+        LeftIcon={() => (
+          <Ionicons name="car-outline" size={20} color={colors.gray} />
+        )}
+        error={
+          touched.vehicleNumber && errors.vehicleNumber
+            ? String(errors.vehicleNumber)
+            : undefined
+        }
+      />
+
+      <FormInput
+        value={values.licenseNumber as string}
+        onChangeText={handleChange("licenseNumber")}
+        onBlur={handleBlur("licenseNumber")}
+        placeholder="Driving License Number"
+        LeftIcon={() => (
+          <Ionicons name="card-outline" size={20} color={colors.gray} />
+        )}
+        error={
+          touched.licenseNumber && errors.licenseNumber
+            ? String(errors.licenseNumber)
+            : undefined
+        }
+      />
+
+      {/* Qualification & Experience */}
       <FormInput
         label="Qualification"
         placeholder="Select your qualification"
@@ -880,7 +931,7 @@ const AdditionalInfoScreen = () => {
       />
 
       {/* Certification Upload */}
-      <Text style={styles.selectLabel}>Upload Certification (Optional)</Text>
+      <Text style={styles.selectLabel}>Upload Certification (Required)</Text>
       <TouchableOpacity
         style={styles.certUploadButton}
         onPress={async () => {
@@ -936,7 +987,7 @@ const AdditionalInfoScreen = () => {
       case "lab":
         return renderLabFields();
       case "delivery":
-        return renderDeliveryFields();
+        return isHomeSamplingDelivery ? renderHomeSamplingFields() : renderDeliveryFields();
       case "home_sampling":
         return renderHomeSamplingFields();
       default:
@@ -994,7 +1045,7 @@ const AdditionalInfoScreen = () => {
         onCancel={() => {}}
         title="Admin Approval Required"
         message="Request sent to admin for approval. You will be able to start receiving requests after your profile is approved."
-        confirmText="Go to Login"
+        confirmText="Refresh"
         showCancelButton={false}
         type="info"
       />

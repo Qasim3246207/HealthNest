@@ -207,6 +207,39 @@ class ChatService {
       throw error;
     }
   }
+  // Send an automated system message (e.g., from lab to home sampler on confirm)
+  async sendAutoMessage(
+    patientOrLabId: string,
+    patientOrLabName: string,
+    patientOrLabAvatar: string,
+    deliveryPersonId: string,
+    deliveryPersonName: string,
+    deliveryPersonAvatar: string,
+    messageText: string,
+  ): Promise<void> {
+    try {
+      const conversationId = await this.getOrCreateConversation(
+        patientOrLabId,
+        patientOrLabName,
+        patientOrLabAvatar,
+        deliveryPersonId,
+        deliveryPersonName,
+        deliveryPersonAvatar,
+      );
+
+      await this.sendMessage(
+        conversationId,
+        patientOrLabId,
+        patientOrLabName,
+        patientOrLabAvatar,
+        messageText,
+        deliveryPersonId,
+      );
+    } catch (error) {
+      console.error("Error sending auto message:", error);
+      // Don't throw - auto message failure shouldn't break the main flow
+    }
+  }
 }
 
 export default new ChatService();

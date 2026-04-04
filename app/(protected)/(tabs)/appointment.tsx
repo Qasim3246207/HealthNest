@@ -343,17 +343,12 @@ const AppointmentScreen = () => {
                 }
               }}
               onViewSampler={() => {
-                const samplerId = (appointment as any).originalTestRequest
-                  ?.assignedSamplerId;
-                const samplerName =
-                  (appointment as any).originalTestRequest
-                    ?.assignedSamplerName || "Home Sampler";
+                const testReq = (appointment as any).originalTestRequest || {};
+                const samplerId = testReq.assignedSamplerId;
+                const samplerName = testReq.assignedSamplerName || "Home Sampler";
                 if (!samplerId) return;
 
-                const labInfo = (appointment as any).labBookingInfo || {};
-                const collectionAddress = labInfo.patientAddress
-                  ? `${labInfo.patientAddress}${labInfo.patientCity ? ", " + labInfo.patientCity : ""}`
-                  : "";
+                const collectionAddress = testReq.address || "";
 
                 router.push({
                   pathname: "/(protected)/sample-collector-profile",
@@ -361,12 +356,12 @@ const AppointmentScreen = () => {
                     id: samplerId,
                     name: samplerName,
                     avatar: "",
-                    labId: labInfo.labId || "",
-                    labName: labInfo.labName || "",
+                    labId: testReq.labId || "",
+                    labName: testReq.labName || "",
                     selectedServices: JSON.stringify(
-                      labInfo.selectedServices || [],
+                      testReq.services || testReq.tests?.map((t: string) => ({ name: t })) || [],
                     ),
-                    totalAmount: labInfo.totalAmount?.toString() || "0",
+                    totalAmount: testReq.totalAmount?.toString() || "0",
                     patientAddress: collectionAddress,
                     viewMode: "user",
                   },
