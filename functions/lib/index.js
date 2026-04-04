@@ -151,7 +151,7 @@ exports.sendOTPSMS = functions.https.onCall(async (data, context) => {
  * Runs with admin privileges so clients don't need read access to the users collection
  */
 exports.sendPasswordResetOTP = functions.https.onCall(async (data, context) => {
-    var _a, _b;
+    let _a, _b;
     const { phoneNumber } = data;
     if (!phoneNumber) {
         throw new functions.https.HttpsError('invalid-argument', 'Phone number is required');
@@ -204,7 +204,7 @@ exports.sendPasswordResetOTP = functions.https.onCall(async (data, context) => {
  * Deletes users/{uid}, pendingUsers/{uid}, publicPhoneIndex/{digits} and Firebase Auth user.
  */
 exports.deleteMyAccount = functions.https.onCall(async (data, context) => {
-    var _a, _b;
+    let _a, _b;
     if (!((_a = context.auth) === null || _a === void 0 ? void 0 : _a.uid)) {
         throw new functions.https.HttpsError("unauthenticated", "Authentication is required.");
     }

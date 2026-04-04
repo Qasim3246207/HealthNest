@@ -3,8 +3,8 @@ import {
     addDoc,
     collection,
     doc,
-    getDocs,
     getDoc,
+    getDocs,
     onSnapshot,
     query,
     Timestamp,
@@ -61,11 +61,11 @@ export interface LabTestRequest {
 }
 
 class LabTestService {
-  private collectionName = "labTestRequests";
+  private collectionName = "lab_appointments";
 
   // Create a new test request (Patient booking a test)
   async createTestRequest(
-    request: Omit<LabTestRequest, "id" | "status" | "createdAt" | "updatedAt">
+    request: Omit<LabTestRequest, "id" | "status" | "createdAt" | "updatedAt">,
   ): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, this.collectionName), {
@@ -87,7 +87,7 @@ class LabTestService {
           userName: request.userName,
           testType: request.testType,
           collectionType: request.collectionType,
-        }
+        },
       );
 
       await NotificationService.createNotification(
@@ -100,7 +100,7 @@ class LabTestService {
           labId: request.labId,
           labName: request.labName,
           collectionType: request.collectionType,
-        }
+        },
       );
 
       return docRef.id;
@@ -129,7 +129,7 @@ class LabTestService {
     requestId: string,
     status: TestRequestStatus,
     request: LabTestRequest,
-    additionalData?: Partial<LabTestRequest>
+    additionalData?: Partial<LabTestRequest>,
   ): Promise<void> {
     try {
       const updateData: any = {
@@ -186,7 +186,7 @@ class LabTestService {
             labId: request.labId,
             labName: request.labName,
             status,
-          }
+          },
         );
       }
     } catch (error) {
@@ -198,12 +198,12 @@ class LabTestService {
   // Listen to patient's test requests
   listenToUserTestRequests(
     userId: string,
-    callback: (requests: LabTestRequest[]) => void
+    callback: (requests: LabTestRequest[]) => void,
   ) {
     try {
       const q = query(
         collection(db, this.collectionName),
-        where("userId", "==", userId)
+        where("userId", "==", userId),
       );
 
       return onSnapshot(q, (snapshot) => {
@@ -224,12 +224,12 @@ class LabTestService {
   // Listen to lab's test requests
   listenToLabTestRequests(
     labId: string,
-    callback: (requests: LabTestRequest[]) => void
+    callback: (requests: LabTestRequest[]) => void,
   ) {
     try {
       const q = query(
         collection(db, this.collectionName),
-        where("labId", "==", labId)
+        where("labId", "==", labId),
       );
 
       return onSnapshot(q, (snapshot) => {
@@ -252,7 +252,7 @@ class LabTestService {
     try {
       const q = query(
         collection(db, this.collectionName),
-        where("labId", "==", labId)
+        where("labId", "==", labId),
       );
 
       const snapshot = await getDocs(q);
@@ -271,7 +271,7 @@ class LabTestService {
     requestId: string,
     request: LabTestRequest,
     reportUrl: string,
-    reportNotes?: string
+    reportNotes?: string,
   ): Promise<void> {
     try {
       await this.updateTestRequestStatus(requestId, "report_ready", request, {
@@ -287,7 +287,7 @@ class LabTestService {
   // Cancel test request
   async cancelTestRequest(
     requestId: string,
-    request: LabTestRequest
+    request: LabTestRequest,
   ): Promise<void> {
     try {
       await this.updateTestRequestStatus(requestId, "cancelled", request);

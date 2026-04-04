@@ -33,9 +33,9 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { firebaseMessages } from "@/constant/messages";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
-WebBrowser.maybeCompleteAuthSession();
-
 import { useToast } from "@/component/Toast/ToastProvider";
+
+WebBrowser.maybeCompleteAuthSession();
 
 // -------------------------------
 // User Type

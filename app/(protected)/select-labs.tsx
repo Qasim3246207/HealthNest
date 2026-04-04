@@ -47,11 +47,11 @@ const SelectLabs = () => {
   // Animation refs
   const headerAnim = useRef(new Animated.Value(0)).current;
 
-  const filters: Array<{
+  const filters: {
     key: FilterType;
     label: string;
     icon: keyof typeof Ionicons.glyphMap;
-  }> = [
+  }[] = [
     { key: "all", label: "All", icon: "apps" },
     { key: "home", label: "Home Sample", icon: "home" },
     { key: "rated", label: "Top Rated", icon: "star" },

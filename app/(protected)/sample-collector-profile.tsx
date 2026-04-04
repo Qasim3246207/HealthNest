@@ -1,4 +1,3 @@
-import AppButton from "@/component/AppButton";
 import BookAppointmentModal from "@/component/BookAppointmentModal";
 import FeaturesGrid, { FeatureItem } from "@/component/FeaturesGrid";
 import ProviderReviews from "@/component/ProviderReviews";
@@ -7,8 +6,8 @@ import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import AppointmentService from "@/services/AppointmentService";
-import LabTestService from "@/services/LabTestService";
 import FeedbackComplaintService from "@/services/FeedbackComplaintService";
+import LabTestService from "@/services/LabTestService";
 import { normalizeImageUrl } from "@/utils/imageUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -57,17 +56,21 @@ const SampleCollectorProfile = () => {
         params.id as string,
       );
       setRatingStats(stats);
-      
+
       // Check if user has accepted appointment with this provider
       if (user && params.id) {
-        const hasAccepted = await AppointmentService.checkAcceptedAppointmentForDelivery(
-          user.uid,
-          params.id as string
-        );
+        const hasAccepted =
+          await AppointmentService.checkAcceptedAppointmentForDelivery(
+            user.uid,
+            params.id as string,
+          );
         setHasAcceptedAppointment(hasAccepted);
       }
     } catch (error) {
-      console.error("Error loading delivery rating or appointment status:", error);
+      console.error(
+        "Error loading delivery rating or appointment status:",
+        error,
+      );
     } finally {
       setLoading(false);
     }
@@ -111,11 +114,11 @@ const SampleCollectorProfile = () => {
   };
 
   // Check if this is a home sampling booking with lab test data
-  const isHomeSamplingBooking = true; // Isolated to sample collector
+  const isHomeSamplingBooking = !!(params.labId || params.totalAmount);
   const labBookingData = isHomeSamplingBooking
     ? {
         labId: (params.labId as string) || "",
-        labName: (params.labName as string) || "",
+        labName: (params.labName as string) || "Lab",
         selectedServices: params.selectedServices
           ? JSON.parse(params.selectedServices as string)
           : [],
@@ -129,6 +132,7 @@ const SampleCollectorProfile = () => {
         referringDoctor: (params.referringDoctor as string) || "",
         notes: (params.notes as string) || "",
         totalAmount: (params.totalAmount as string) || "0",
+        viewMode: (params.viewMode as string) || "user",
       }
     : null;
 
@@ -287,12 +291,15 @@ const SampleCollectorProfile = () => {
         };
       }
 
-      const appointmentId = await AppointmentService.createAppointment(appointmentPayload);
+      const appointmentId =
+        await AppointmentService.createAppointment(appointmentPayload);
 
       // CREATE LAB TEST REQUEST SO LAB MAINTAINS RECORD
       if (isHomeSamplingBooking && labBookingData && labBookingData.labId) {
-        const tests = labBookingData.selectedServices.map((s: any) => s.name || s.title || "Test");
-        
+        const tests = labBookingData.selectedServices.map(
+          (s: any) => s.name || s.title || "Test",
+        );
+
         await LabTestService.createTestRequest({
           userId: user!.uid,
           userName: labBookingData.patientName,
@@ -316,8 +323,10 @@ const SampleCollectorProfile = () => {
       setShowBookingModal(false);
       toast.show({
         type: "success",
-        text1: isHomeSamplingBooking ? "Sample Collection Requested" : "Delivery Requested",
-        text2: "Your request was sent successfully."
+        text1: isHomeSamplingBooking
+          ? "Sample Collection Requested"
+          : "Delivery Requested",
+        text2: "Your request was sent successfully.",
       });
       setTimeout(() => router.push("/(protected)/(tabs)/appointment"), 1500);
     } catch (error) {
@@ -583,9 +592,13 @@ const SampleCollectorProfile = () => {
                     <View style={styles.infoContent}>
                       <Text style={styles.infoLabel}>Collection Address</Text>
                       <Text style={styles.infoValue}>
-                        {labBookingData.patientAddress},{" "}
-                        {labBookingData.patientCity}{" "}
-                        {labBookingData.patientZipCode}
+                        {[
+                          labBookingData.patientAddress,
+                          labBookingData.patientCity,
+                          labBookingData.patientZipCode,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </Text>
                     </View>
                   </View>
@@ -594,11 +607,13 @@ const SampleCollectorProfile = () => {
             )}
 
             {/* Reviews Section */}
-            <ProviderReviews
-              providerId={delivery.id}
-              providerType="delivery"
-              providerName={delivery.name}
-            />
+            {user?.role !== "lab" && (
+              <ProviderReviews
+                providerId={delivery.id}
+                providerType="delivery"
+                providerName={delivery.name}
+              />
+            )}
 
             <BookAppointmentModal
               visible={showBookingModal}
@@ -624,36 +639,9 @@ const SampleCollectorProfile = () => {
               }
             />
 
-            <View style={{ height: 100 }} />
+            <View style={{ height: 20 }} />
           </Animated.View>
         </ScrollView>
-
-        {/* Bottom Action Bar */}
-        <View style={styles.bottomBar}>
-          <View style={styles.actionRow}>
-            <AppButton
-              title={"Start Chat"}
-              onPress={handleChat}
-              containerStyle={[styles.chatButton, !hasAcceptedAppointment && styles.disabledChatButton]}
-              disabled={!hasAcceptedAppointment}
-            />
-
-            <AppButton
-              title={
-                isBooking
-                  ? "Requesting..."
-                  : delivery.isAvailable
-                    ? isHomeSamplingBooking
-                      ? "Booking"
-                      : "Request Delivery"
-                    : "Currently Unavailable"
-              }
-              onPress={handleBookNow}
-              containerStyle={styles.bookButton}
-              disabled={!delivery.isAvailable || isBooking}
-            />
-          </View>
-        </View>
       </SafeAreaView>
     </View>
   );
@@ -863,7 +851,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bottomBar: {
-    flexDirection: "row",
     paddingHorizontal: sizes.paddingHorizontal,
     paddingVertical: 12,
     backgroundColor: colors.white,
@@ -877,13 +864,13 @@ const styles = StyleSheet.create({
   },
   chatButton: {
     flex: 1,
+    marginRight: 10,
   },
   disabledChatButton: {
-    backgroundColor: '#E0E0E0',
+    backgroundColor: "#E0E0E0",
   },
   bookButton: {
     flex: 1,
-    marginLeft: 12,
   },
   actionRow: {
     flexDirection: "row",

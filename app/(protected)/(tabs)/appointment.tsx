@@ -16,13 +16,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -30,7 +29,8 @@ type AppointmentFilter = "all" | "pending" | "accepted" | "completed";
 
 const AppointmentScreen = () => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<AppointmentFilter>("all");
+  const [selectedFilter, setSelectedFilter] =
+    useState<AppointmentFilter>("all");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [testRequests, setTestRequests] = useState<LabTestRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,8 +39,8 @@ const AppointmentScreen = () => {
     visible: false,
     title: "",
     message: "",
-    onConfirm: () => { },
-    type: "success" as any
+    onConfirm: () => {},
+    type: "success" as any,
   });
   const toast = useToast();
   const router = useRouter();
@@ -65,7 +65,7 @@ const AppointmentScreen = () => {
         setAppointments(fetchedAppointments);
         initialLoadAppts = true;
         checkLoading();
-      }
+      },
     );
 
     const unsubscribeTests = LabTestService.listenToUserTestRequests(
@@ -74,7 +74,7 @@ const AppointmentScreen = () => {
         setTestRequests(fetchedRequests);
         initialLoadTests = true;
         checkLoading();
-      }
+      },
     );
 
     return () => {
@@ -83,7 +83,11 @@ const AppointmentScreen = () => {
     };
   }, [user]);
 
-  const filterOptions: Array<{ label: string; value: AppointmentFilter; icon: keyof typeof Ionicons.glyphMap }> = [
+  const filterOptions: {
+    label: string;
+    value: AppointmentFilter;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
     { label: "All", value: "all", icon: "grid" },
     { label: "Pending", value: "pending", icon: "time" },
     { label: "Accepted", value: "accepted", icon: "checkmark-circle" },
@@ -93,34 +97,39 @@ const AppointmentScreen = () => {
   const mergedList = [
     ...appointments,
     ...testRequests.map((testReq) => {
-       const mappedAppt: Appointment = {
-          id: testReq.id,
-          userId: testReq.userId,
-          labId: testReq.labId,
-          labName: testReq.labName,
-          labImage: testReq.labImage,
-          providerType: "lab",
-          userName: testReq.userName,
-          userImage: testReq.userImage,
-          appointmentDate: testReq.scheduledDate,
-          appointmentTime: testReq.scheduledTime,
-          status: testReq.status as any,
-          serviceType: testReq.tests.join(", "),
-          notes: testReq.notes,
-          address: testReq.address,
-          originalTestRequest: testReq // Store the original for custom operations
-       } as any;
-       return mappedAppt;
-    })
+      const mappedAppt: Appointment = {
+        id: testReq.id,
+        userId: testReq.userId,
+        labId: testReq.labId,
+        labName: testReq.labName,
+        labImage: testReq.labImage,
+        providerType: "lab",
+        userName: testReq.userName,
+        userImage: testReq.userImage,
+        appointmentDate: testReq.scheduledDate,
+        appointmentTime: testReq.scheduledTime,
+        status: testReq.status as any,
+        serviceType: testReq.tests.join(", "),
+        notes: testReq.notes,
+        address: testReq.address,
+        originalTestRequest: testReq, // Store the original for custom operations
+      } as any;
+      return mappedAppt;
+    }),
   ].sort((a, b) => {
-      const dateA = new Date(`${a.appointmentDate} ${a.appointmentTime}`);
-      const dateB = new Date(`${b.appointmentDate} ${b.appointmentTime}`);
-      return dateB.getTime() - dateA.getTime();
+    const dateA = new Date(`${a.appointmentDate} ${a.appointmentTime}`);
+    const dateB = new Date(`${b.appointmentDate} ${b.appointmentTime}`);
+    return dateB.getTime() - dateA.getTime();
   });
 
   const filteredAppointments = mergedList
     .filter((appointment) => {
-      const providerName = (appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "").toLowerCase();
+      const providerName = (
+        appointment.nurseName ??
+        (appointment as any).deliveryName ??
+        (appointment as any).labName ??
+        ""
+      ).toLowerCase();
       const serviceType = (appointment.serviceType ?? "").toLowerCase();
 
       const matchesSearch =
@@ -128,7 +137,10 @@ const AppointmentScreen = () => {
         serviceType.includes(searchQuery.toLowerCase());
 
       const matchesFilter =
-        selectedFilter === "all" || appointment.status === selectedFilter;
+        selectedFilter === "all" ||
+        appointment.status === selectedFilter ||
+        (selectedFilter === "accepted" &&
+          (appointment.status as string) === "processing");
 
       return matchesSearch && matchesFilter;
     })
@@ -140,7 +152,11 @@ const AppointmentScreen = () => {
     });
 
   const handleCancelAppointment = async (appointment: Appointment) => {
-    const providerName = appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider";
+    const providerName =
+      appointment.nurseName ??
+      (appointment as any).deliveryName ??
+      (appointment as any).labName ??
+      "Provider";
     setConfirmModal({
       visible: true,
       title: "Cancel Appointment",
@@ -148,21 +164,30 @@ const AppointmentScreen = () => {
       type: "danger",
       onConfirm: async () => {
         try {
-          if (appointment.providerType === "lab" && (appointment as any).originalTestRequest) {
-            await LabTestService.cancelTestRequest(appointment.id, (appointment as any).originalTestRequest);
-            // LabTestService already has notifications bundled if set up correctly, 
+          if (
+            appointment.providerType === "lab" &&
+            (appointment as any).originalTestRequest
+          ) {
+            await LabTestService.cancelTestRequest(
+              appointment.id,
+              (appointment as any).originalTestRequest,
+            );
+            // LabTestService already has notifications bundled if set up correctly,
             // but we can ensure standard notification handling
           } else {
-            await AppointmentService.cancelAppointment(appointment.id, appointment);
+            await AppointmentService.cancelAppointment(
+              appointment.id,
+              appointment,
+            );
           }
-          setConfirmModal(prev => ({ ...prev, visible: false }));
+          setConfirmModal((prev) => ({ ...prev, visible: false }));
           toast.success("Appointment cancelled");
         } catch (error) {
           console.error("Error cancelling appointment:", error);
-          setConfirmModal(prev => ({ ...prev, visible: false }));
+          setConfirmModal((prev) => ({ ...prev, visible: false }));
           toast.error("Failed to cancel appointment");
         }
-      }
+      },
     });
   };
 
@@ -271,8 +296,11 @@ const AppointmentScreen = () => {
               userType="user"
               onChat={() => {
                 if (appointment.providerType === "lab") {
-                  const samplerId = (appointment as any).originalTestRequest?.assignedSamplerId;
-                  const samplerName = (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler";
+                  const samplerId = (appointment as any).originalTestRequest
+                    ?.assignedSamplerId;
+                  const samplerName =
+                    (appointment as any).originalTestRequest
+                      ?.assignedSamplerName || "Home Sampler";
                   if (!samplerId) return;
 
                   router.push({
@@ -286,7 +314,10 @@ const AppointmentScreen = () => {
                   return;
                 }
 
-                if (appointment.providerType === "nurse" && appointment.nurseId) {
+                if (
+                  appointment.providerType === "nurse" &&
+                  appointment.nurseId
+                ) {
                   router.push({
                     pathname: "/(protected)/nurse-chat-detail",
                     params: {
@@ -304,16 +335,25 @@ const AppointmentScreen = () => {
                     pathname: "/(protected)/delivery-chat-detail",
                     params: {
                       deliveryId,
-                      deliveryName: (appointment as any).deliveryName || "Delivery",
+                      deliveryName:
+                        (appointment as any).deliveryName || "Delivery",
                       deliveryAvatar: (appointment as any).deliveryImage || "",
                     },
                   });
                 }
               }}
               onViewSampler={() => {
-                const samplerId = (appointment as any).originalTestRequest?.assignedSamplerId;
-                const samplerName = (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler";
+                const samplerId = (appointment as any).originalTestRequest
+                  ?.assignedSamplerId;
+                const samplerName =
+                  (appointment as any).originalTestRequest
+                    ?.assignedSamplerName || "Home Sampler";
                 if (!samplerId) return;
+
+                const labInfo = (appointment as any).labBookingInfo || {};
+                const collectionAddress = labInfo.patientAddress
+                  ? `${labInfo.patientAddress}${labInfo.patientCity ? ", " + labInfo.patientCity : ""}`
+                  : "";
 
                 router.push({
                   pathname: "/(protected)/sample-collector-profile",
@@ -321,18 +361,35 @@ const AppointmentScreen = () => {
                     id: samplerId,
                     name: samplerName,
                     avatar: "",
+                    labId: labInfo.labId || "",
+                    labName: labInfo.labName || "",
+                    selectedServices: JSON.stringify(
+                      labInfo.selectedServices || [],
+                    ),
+                    totalAmount: labInfo.totalAmount?.toString() || "0",
+                    patientAddress: collectionAddress,
+                    viewMode: "user",
                   },
                 });
               }}
               onRate={() => {
                 const isLab = appointment.providerType === "lab";
                 const targetId = isLab
-                  ? (appointment as any).originalTestRequest?.assignedSamplerId || (appointment as any).labId
-                  : appointment.nurseId || (appointment as any).deliveryId || (appointment as any).labId;
+                  ? (appointment as any).originalTestRequest
+                      ?.assignedSamplerId || (appointment as any).labId
+                  : appointment.nurseId ||
+                    (appointment as any).deliveryId ||
+                    (appointment as any).labId;
                 const targetName = isLab
-                  ? (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler"
-                  : appointment.nurseName || (appointment as any).deliveryName || (appointment as any).labName || "Provider";
-                const feedbackType = isLab ? "delivery" : (appointment.providerType || "general");
+                  ? (appointment as any).originalTestRequest
+                      ?.assignedSamplerName || "Home Sampler"
+                  : appointment.nurseName ||
+                    (appointment as any).deliveryName ||
+                    (appointment as any).labName ||
+                    "Provider";
+                const feedbackType = isLab
+                  ? "delivery"
+                  : appointment.providerType || "general";
 
                 router.push({
                   pathname: "/(protected)/feedback",
@@ -340,56 +397,83 @@ const AppointmentScreen = () => {
                     type: feedbackType,
                     targetId: targetId || "",
                     targetName: targetName,
-                    testRequestId: (appointment as any).originalTestRequest?.id || appointment.id,
-                    labId: (appointment as any).labId || (appointment as any).originalTestRequest?.labId || "",
+                    testRequestId:
+                      (appointment as any).originalTestRequest?.id ||
+                      appointment.id,
+                    labId:
+                      (appointment as any).labId ||
+                      (appointment as any).originalTestRequest?.labId ||
+                      "",
                   },
                 });
               }}
               onComplain={() => {
                 const isLab = appointment.providerType === "lab";
                 const targetId = isLab
-                  ? (appointment as any).originalTestRequest?.assignedSamplerId || (appointment as any).labId
-                  : appointment.nurseId || (appointment as any).deliveryId || (appointment as any).labId;
+                  ? (appointment as any).originalTestRequest
+                      ?.assignedSamplerId || (appointment as any).labId
+                  : appointment.nurseId ||
+                    (appointment as any).deliveryId ||
+                    (appointment as any).labId;
                 const targetName = isLab
-                  ? (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler"
-                  : appointment.nurseName || (appointment as any).deliveryName || (appointment as any).labName || "Provider";
+                  ? (appointment as any).originalTestRequest
+                      ?.assignedSamplerName || "Home Sampler"
+                  : appointment.nurseName ||
+                    (appointment as any).deliveryName ||
+                    (appointment as any).labName ||
+                    "Provider";
 
                 router.push({
                   pathname: "/(protected)/complain",
                   params: {
-                    type: isLab ? "delivery" : (appointment.providerType || "other"),
+                    type: isLab
+                      ? "delivery"
+                      : appointment.providerType || "other",
                     targetId: targetId || "",
                     targetName: targetName,
-                    labId: (appointment as any).labId || (appointment as any).originalTestRequest?.labId || "",
-                    testRequestId: (appointment as any).originalTestRequest?.id || appointment.id,
+                    labId:
+                      (appointment as any).labId ||
+                      (appointment as any).originalTestRequest?.labId ||
+                      "",
+                    testRequestId:
+                      (appointment as any).originalTestRequest?.id ||
+                      appointment.id,
                     subject: `Complaint regarding ${targetName}`,
                   },
                 });
-                }}
-                onCancel={() => handleCancelAppointment(appointment)}
-                onPay={() => {
-                  let amount = "0";
-                  let desc = `Payment for appointment with ${(appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider")}`;
-                  
-                  if (appointment.hourlyRate) {
-                    amount = appointment.hourlyRate.toString();
-                  } else if ((appointment as any).labBookingInfo?.totalAmount) {
-                    amount = (appointment as any).labBookingInfo.totalAmount.toString();
-                  }
+              }}
+              onCancel={() => handleCancelAppointment(appointment)}
+              onPay={() => {
+                let amount = "0";
+                let desc = `Payment for appointment with ${appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider"}`;
 
-                  router.push({
-                    pathname: "/(protected)/payment-checkout",
-                    params: {
-                      amount: amount,
-                      entityType: "appointment",
-                      entityId: appointment.id,
-                      description: desc,
-                      permitCash: (appointment.providerType === "home_sampling" || appointment.serviceType?.toLowerCase().includes("medicine")) ? "true" : "false"
-                    }
-                  });
-                }}
-              />
-            ))
+                if (appointment.hourlyRate) {
+                  amount = appointment.hourlyRate.toString();
+                } else if ((appointment as any).labBookingInfo?.totalAmount) {
+                  amount = (
+                    appointment as any
+                  ).labBookingInfo.totalAmount.toString();
+                }
+
+                router.push({
+                  pathname: "/(protected)/payment-checkout",
+                  params: {
+                    amount: amount,
+                    entityType: "appointment",
+                    entityId: appointment.id,
+                    description: desc,
+                    permitCash:
+                      appointment.providerType === "home_sampling" ||
+                      appointment.serviceType
+                        ?.toLowerCase()
+                        .includes("medicine")
+                        ? "true"
+                        : "false",
+                  },
+                });
+              }}
+            />
+          ))
         ) : (
           <View style={styles.emptyState}>
             <Ionicons name="calendar-outline" size={64} color={colors.gray} />
@@ -416,7 +500,9 @@ const AppointmentScreen = () => {
         title={confirmModal.title}
         message={confirmModal.message}
         onConfirm={confirmModal.onConfirm}
-        onCancel={() => setConfirmModal(prev => ({ ...prev, visible: false }))}
+        onCancel={() =>
+          setConfirmModal((prev) => ({ ...prev, visible: false }))
+        }
         type={confirmModal.type}
         confirmText="Yes, Cancel"
         cancelText="No"

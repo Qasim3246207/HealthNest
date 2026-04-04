@@ -133,10 +133,10 @@ const NursingServices = () => {
     ]).start();
   }, []);
 
-  const filterOptions: Array<{
+  const filterOptions: {
     label: ServiceType;
     icon: keyof typeof Ionicons.glyphMap;
-  }> = [
+  }[] = [
     { label: "All", icon: "grid" },
     { label: "Elderly Care", icon: "accessibility" },
     { label: "Child Care", icon: "happy" },
