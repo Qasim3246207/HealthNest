@@ -24,6 +24,7 @@ export default function LabTabsLayout() {
   const tabs = [
     { name: "index", label: "Home", icon: "home-outline" as const, iconFilled: "home" as const },
     { name: "test-requests", label: "Requests", icon: "flask-outline" as const, iconFilled: "flask" as const, badge: pendingCount > 0 ? pendingCount : undefined },
+    { name: "lab-chats", label: "Chats", icon: "chatbubble-ellipses-outline" as const, iconFilled: "chatbubble-ellipses" as const },
     { name: "reports", label: "Reports", icon: "document-text-outline" as const, iconFilled: "document-text" as const },
     { name: "profile", label: "Profile", icon: "person-outline" as const, iconFilled: "person" as const },
   ];
@@ -46,6 +47,7 @@ export default function LabTabsLayout() {
           tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
         }}
       />
+      <Tabs.Screen name="lab-chats" />
       <Tabs.Screen name="reports" />
       <Tabs.Screen name="profile" />
     </Tabs>

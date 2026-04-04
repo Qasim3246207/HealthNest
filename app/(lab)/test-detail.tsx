@@ -5,7 +5,6 @@ import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import NotificationService from "@/services/NotificationService";
-import ChatService from "@/services/ChatService";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -120,7 +119,7 @@ const TestDetailScreen = () => {
         );
       }
 
-      // Auto-send chat message to assigned home sampler when processing starts
+      // Send auto message to sampler when status is changed to processing
       if (
         newStatus === "processing" &&
         testDetail.collectionType === "home_sampling" &&
@@ -139,9 +138,9 @@ const TestDetailScreen = () => {
           `Please collect the sample at the given address. Thank you!`;
 
         await ChatService.sendAutoMessage(
-          testDetail.userId,
-          testDetail.userName,
-          testDetail.userImage || "",
+          testDetail.labId,
+          testDetail.labName || "Lab",
+          testDetail.labImage || "",
           testDetail.assignedSamplerId,
           testDetail.assignedSamplerName || "Home Sampler",
           "",
