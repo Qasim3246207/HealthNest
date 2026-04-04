@@ -2,6 +2,7 @@ import { SearchIcon } from "@/assets/svg";
 import FilterChip from "@/component/FilterChip";
 import FormInput from "@/component/FormInput";
 import LoadingScreen from "@/component/LoadingScreen";
+import NotificationIconWithBadge from "@/component/NotificationIconWithBadge";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import LabTestService, { LabTestRequest, TestRequestStatus } from "@/services/LabTestService";
@@ -136,8 +137,11 @@ const TestRequests = () => {
             <Text style={styles.headerTitle}>Test Requests</Text>
             <Text style={styles.headerSubtitle}>{filteredRequests.length} requests found</Text>
           </View>
-          <View style={styles.headerIcon}>
-            <Ionicons name="flask" size={24} color="rgba(255,255,255,0.9)" />
+          <View style={styles.headerRightGroup}>
+            <NotificationIconWithBadge color={colors.white} />
+            <View style={styles.headerIcon}>
+              <Ionicons name="flask" size={24} color="rgba(255,255,255,0.9)" />
+            </View>
           </View>
         </View>
       </LinearGradient>
@@ -338,6 +342,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   headerTitle: {
     fontSize: 24,

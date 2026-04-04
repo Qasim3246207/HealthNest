@@ -60,6 +60,10 @@ export interface Feedback {
   // Response from provider
   providerResponse?: string;
   providerRespondedAt?: Timestamp;
+  // Optional context for tracing feedback source
+  relatedEntityType?: "appointment" | "lab_test" | "delivery_task" | "other";
+  relatedEntityId?: string;
+  relatedLabId?: string;
   // Status
   status: FeedbackStatus;
   isPublic: boolean;
@@ -139,6 +143,9 @@ class FeedbackComplaintService {
       cons?: string[];
       wouldRecommend?: boolean;
       isPublic?: boolean;
+      relatedEntityType?: Feedback["relatedEntityType"];
+      relatedEntityId?: string;
+      relatedLabId?: string;
     }
   ): Promise<string> {
     try {
@@ -155,6 +162,9 @@ class FeedbackComplaintService {
         cons: options?.cons || [],
         wouldRecommend: options?.wouldRecommend ?? true,
         isPublic: options?.isPublic ?? true,
+        relatedEntityType: options?.relatedEntityType || null,
+        relatedEntityId: options?.relatedEntityId || null,
+        relatedLabId: options?.relatedLabId || null,
         status: "pending",
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),

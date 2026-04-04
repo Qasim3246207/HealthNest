@@ -94,7 +94,7 @@ const NurseCard: React.FC<NurseCardProps> = ({
                 <Ionicons name="person" size={32} color={colors.gray} />
               </View>
             )}
-            {availability && (
+            {!!availability && (
               <View
                 style={[
                   styles.availabilityDot,
@@ -181,7 +181,7 @@ const NurseCard: React.FC<NurseCardProps> = ({
         )}
 
         {/* Location (for appointments) */}
-        {location && (
+        {!!location && (
           <View style={styles.locationRow}>
             <Ionicons name="location" size={14} color={colors.gray} />
             <Text style={styles.locationText} numberOfLines={1}>
@@ -191,7 +191,7 @@ const NurseCard: React.FC<NurseCardProps> = ({
         )}
 
         {/* Availability Status */}
-        {availability && (
+        {!!availability && (
           <View style={styles.availabilityContainer}>
             <View
               style={[
@@ -217,7 +217,7 @@ const NurseCard: React.FC<NurseCardProps> = ({
         {/* Footer with Price and Actions */}
         {(price || actions) && (
           <View style={styles.cardFooter}>
-            {price && (
+            {!!price && (
               <View style={styles.priceContainer}>
                 <Text style={styles.priceLabel}>Total:</Text>
                 <Text style={styles.priceText}>{price}</Text>

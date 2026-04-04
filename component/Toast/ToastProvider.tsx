@@ -137,7 +137,7 @@ const ToastItem: React.FC<{ toast: ToastMessage }> = ({ toast }) => {
       <Ionicons name={icon} size={22} color={colors.white} />
       <View style={styles.textContainer}>
         <Text style={styles.toastTitle}>{toast.text1}</Text>
-        {toast.text2 && <Text style={styles.toastText}>{toast.text2}</Text>}
+        {!!toast.text2 && <Text style={styles.toastText}>{toast.text2}</Text>}
       </View>
     </Animated.View>
   );

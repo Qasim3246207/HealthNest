@@ -140,7 +140,7 @@ const AppointmentScreen = () => {
     });
 
   const handleCancelAppointment = async (appointment: Appointment) => {
-    const providerName = appointment.nurseName ?? (appointment as any).deliveryName ?? "Provider";
+    const providerName = appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider";
     setConfirmModal({
       visible: true,
       title: "Cancel Appointment",
@@ -148,7 +148,13 @@ const AppointmentScreen = () => {
       type: "danger",
       onConfirm: async () => {
         try {
-          await AppointmentService.cancelAppointment(appointment.id, appointment);
+          if (appointment.providerType === "lab" && (appointment as any).originalTestRequest) {
+            await LabTestService.cancelTestRequest(appointment.id, (appointment as any).originalTestRequest);
+            // LabTestService already has notifications bundled if set up correctly, 
+            // but we can ensure standard notification handling
+          } else {
+            await AppointmentService.cancelAppointment(appointment.id, appointment);
+          }
           setConfirmModal(prev => ({ ...prev, visible: false }));
           toast.success("Appointment cancelled");
         } catch (error) {
@@ -263,30 +269,127 @@ const AppointmentScreen = () => {
               key={appointment.id}
               appointment={appointment}
               userType="user"
-              onCancel={() => handleCancelAppointment(appointment)}
-              onPay={() => {
-                let amount = "0";
-                let desc = `Payment for appointment with ${(appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider")}`;
-                
-                if (appointment.hourlyRate) {
-                  amount = appointment.hourlyRate.toString();
-                } else if ((appointment as any).labBookingInfo?.totalAmount) {
-                  amount = (appointment as any).labBookingInfo.totalAmount.toString();
+              onChat={() => {
+                if (appointment.providerType === "lab") {
+                  const samplerId = (appointment as any).originalTestRequest?.assignedSamplerId;
+                  const samplerName = (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler";
+                  if (!samplerId) return;
+
+                  router.push({
+                    pathname: "/(protected)/delivery-chat-detail",
+                    params: {
+                      deliveryId: samplerId,
+                      deliveryName: samplerName,
+                      deliveryAvatar: "",
+                    },
+                  });
+                  return;
                 }
 
+                if (appointment.providerType === "nurse" && appointment.nurseId) {
+                  router.push({
+                    pathname: "/(protected)/nurse-chat-detail",
+                    params: {
+                      nurseId: appointment.nurseId,
+                      nurseName: appointment.nurseName || "Nurse",
+                      nurseAvatar: appointment.nurseImage || "",
+                    },
+                  });
+                  return;
+                }
+
+                const deliveryId = (appointment as any).deliveryId;
+                if (appointment.providerType === "delivery" && deliveryId) {
+                  router.push({
+                    pathname: "/(protected)/delivery-chat-detail",
+                    params: {
+                      deliveryId,
+                      deliveryName: (appointment as any).deliveryName || "Delivery",
+                      deliveryAvatar: (appointment as any).deliveryImage || "",
+                    },
+                  });
+                }
+              }}
+              onViewSampler={() => {
+                const samplerId = (appointment as any).originalTestRequest?.assignedSamplerId;
+                const samplerName = (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler";
+                if (!samplerId) return;
+
                 router.push({
-                  pathname: "/(protected)/payment-checkout",
+                  pathname: "/(protected)/sample-collector-profile",
                   params: {
-                    amount: amount,
-                    entityType: "appointment",
-                    entityId: appointment.id,
-                    description: desc,
-                    permitCash: (appointment.providerType === "home_sampling" || appointment.serviceType?.toLowerCase().includes("medicine")) ? "true" : "false"
-                  }
+                    id: samplerId,
+                    name: samplerName,
+                    avatar: "",
+                  },
                 });
               }}
-            />
-          ))
+              onRate={() => {
+                const isLab = appointment.providerType === "lab";
+                const targetId = isLab
+                  ? (appointment as any).originalTestRequest?.assignedSamplerId || (appointment as any).labId
+                  : appointment.nurseId || (appointment as any).deliveryId || (appointment as any).labId;
+                const targetName = isLab
+                  ? (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler"
+                  : appointment.nurseName || (appointment as any).deliveryName || (appointment as any).labName || "Provider";
+                const feedbackType = isLab ? "delivery" : (appointment.providerType || "general");
+
+                router.push({
+                  pathname: "/(protected)/feedback",
+                  params: {
+                    type: feedbackType,
+                    targetId: targetId || "",
+                    targetName: targetName,
+                    testRequestId: (appointment as any).originalTestRequest?.id || appointment.id,
+                    labId: (appointment as any).labId || (appointment as any).originalTestRequest?.labId || "",
+                  },
+                });
+              }}
+              onComplain={() => {
+                const isLab = appointment.providerType === "lab";
+                const targetId = isLab
+                  ? (appointment as any).originalTestRequest?.assignedSamplerId || (appointment as any).labId
+                  : appointment.nurseId || (appointment as any).deliveryId || (appointment as any).labId;
+                const targetName = isLab
+                  ? (appointment as any).originalTestRequest?.assignedSamplerName || "Home Sampler"
+                  : appointment.nurseName || (appointment as any).deliveryName || (appointment as any).labName || "Provider";
+
+                router.push({
+                  pathname: "/(protected)/complain",
+                  params: {
+                    type: isLab ? "delivery" : (appointment.providerType || "other"),
+                    targetId: targetId || "",
+                    targetName: targetName,
+                    labId: (appointment as any).labId || (appointment as any).originalTestRequest?.labId || "",
+                    testRequestId: (appointment as any).originalTestRequest?.id || appointment.id,
+                    subject: `Complaint regarding ${targetName}`,
+                  },
+                });
+                }}
+                onCancel={() => handleCancelAppointment(appointment)}
+                onPay={() => {
+                  let amount = "0";
+                  let desc = `Payment for appointment with ${(appointment.nurseName ?? (appointment as any).deliveryName ?? (appointment as any).labName ?? "Provider")}`;
+                  
+                  if (appointment.hourlyRate) {
+                    amount = appointment.hourlyRate.toString();
+                  } else if ((appointment as any).labBookingInfo?.totalAmount) {
+                    amount = (appointment as any).labBookingInfo.totalAmount.toString();
+                  }
+
+                  router.push({
+                    pathname: "/(protected)/payment-checkout",
+                    params: {
+                      amount: amount,
+                      entityType: "appointment",
+                      entityId: appointment.id,
+                      description: desc,
+                      permitCash: (appointment.providerType === "home_sampling" || appointment.serviceType?.toLowerCase().includes("medicine")) ? "true" : "false"
+                    }
+                  });
+                }}
+              />
+            ))
         ) : (
           <View style={styles.emptyState}>
             <Ionicons name="calendar-outline" size={64} color={colors.gray} />

@@ -32,6 +32,8 @@ const FeedbackScreen = () => {
     type?: FeedbackType;
     targetId?: string;
     targetName?: string;
+    testRequestId?: string;
+    labId?: string;
   }>();
 
   const [feedbackType, setFeedbackType] = useState<FeedbackType>(
@@ -195,6 +197,9 @@ const FeedbackScreen = () => {
           title: title.trim() || undefined,
           wouldRecommend: wouldRecommend ?? true,
           isPublic: true,
+          relatedEntityType: params.testRequestId ? "lab_test" : "appointment",
+          relatedEntityId: params.testRequestId,
+          relatedLabId: params.labId,
         },
       );
 
@@ -308,7 +313,7 @@ const FeedbackScreen = () => {
             )}
 
             {/* Target Info */}
-            {params.targetName && (
+            {!!params.targetName && (
               <View style={styles.targetCard}>
                 <Ionicons
                   name="person-circle-outline"

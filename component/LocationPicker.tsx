@@ -319,7 +319,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             </View>
 
             {/* Detected Location Info */}
-            {detectedLocation && (
+            {!!detectedLocation && (
               <View style={styles.detectedContainer}>
                 <View style={styles.detectedHeader}>
                   <Ionicons

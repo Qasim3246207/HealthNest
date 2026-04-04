@@ -6,7 +6,7 @@ import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import FeedbackComplaintService, { ComplaintCategory, ComplaintPriority } from "@/services/FeedbackComplaintService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -23,6 +23,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const ComplainToAdmin = () => {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    type?: string;
+    targetId?: string;
+    targetName?: string;
+    labId?: string;
+    testRequestId?: string;
+    subject?: string;
+  }>();
   const toast = useToast();
   const { user } = useAuthContext();
   const [subject, setSubject] = useState("");
@@ -47,6 +55,15 @@ const ComplainToAdmin = () => {
       }),
     ]).start();
   }, []);
+
+  useEffect(() => {
+    if (params.subject) {
+      setSubject(String(params.subject));
+    }
+    if (params.type === "delivery" || params.type === "nurse" || params.type === "lab") {
+      setCategory("provider_behavior");
+    }
+  }, [params.subject, params.type]);
 
   const categories: { id: number; label: string; value: ComplaintCategory; icon: string }[] = [
     { id: 1, label: "Service Quality", value: "service_quality", icon: "star-outline" },
@@ -91,7 +108,11 @@ const ComplainToAdmin = () => {
         subject.trim(),
         category,
         priority,
-        message.trim()
+        message.trim(),
+        {
+          relatedEntityType: params.testRequestId ? "lab_test" : "appointment",
+          relatedEntityId: (params.testRequestId as string) || (params.targetId as string) || undefined,
+        }
       );
 
       toast.success("Your complaint has been submitted. Our admin team will review it shortly.");

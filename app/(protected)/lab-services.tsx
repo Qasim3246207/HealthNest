@@ -198,7 +198,7 @@ const LabServices = () => {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Lab Services</Text>
-            {labName && <Text style={styles.headerSubtitle}>{labName}</Text>}
+            {!!labName && <Text style={styles.headerSubtitle}>{labName}</Text>}
           </View>
           <View style={styles.headerIcon}>
             <Ionicons name="flask" size={22} color="rgba(255,255,255,0.9)" />

@@ -1,4 +1,5 @@
 import DashboardStatCard from "@/component/DashboardStatCard";
+import NotificationIconWithBadge from "@/component/NotificationIconWithBadge";
 import QuickActionCard from "@/component/QuickActionCard";
 import WelcomeHeader from "@/component/WelcomeHeader";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -84,15 +85,7 @@ const LabDashboard = () => {
           avatar={labInfo?.profileImage}
           whiteText={true}
           rightAction={
-            <TouchableOpacity
-              onPress={() => router.push("/(lab)/notifications")}
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={22}
-                color={colors.white}
-              />
-            </TouchableOpacity>
+            <NotificationIconWithBadge color={colors.white} />
           }
         />
       </LinearGradient>

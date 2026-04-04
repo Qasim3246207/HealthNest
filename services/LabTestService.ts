@@ -49,6 +49,8 @@ export interface LabTestRequest {
   address?: string;
   notes?: string;
   doctorName?: string;
+  assignedSamplerId?: string;
+  assignedSamplerName?: string;
   // Report
   reportUrl?: string;
   reportNotes?: string;
@@ -84,6 +86,19 @@ class LabTestService {
           userId: request.userId,
           userName: request.userName,
           testType: request.testType,
+          collectionType: request.collectionType,
+        }
+      );
+
+      await NotificationService.createNotification(
+        request.userId,
+        "appointment",
+        "Booking Confirmed",
+        `Your ${request.testType} test request has been created successfully at ${request.labName}.`,
+        {
+          testRequestId: docRef.id,
+          labId: request.labId,
+          labName: request.labName,
           collectionType: request.collectionType,
         }
       );

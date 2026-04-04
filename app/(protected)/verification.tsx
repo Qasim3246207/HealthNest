@@ -354,7 +354,7 @@ const VerificationScreen = () => {
             >
               <Ionicons name="close-circle" size={40} color={colors.white} />
             </TouchableOpacity>
-            {previewImage && (
+            {!!previewImage && (
               <Image
                 source={{ uri: previewImage }}
                 style={styles.previewImage}
@@ -446,7 +446,7 @@ const VerificationScreen = () => {
                   </>
                 )}
               </TouchableOpacity>
-              {idFrontImage && (
+              {!!idFrontImage && (
                 <TouchableOpacity
                   style={styles.removeButton}
                   onPress={() => setIdFrontImage(null)}
@@ -494,7 +494,7 @@ const VerificationScreen = () => {
                   </>
                 )}
               </TouchableOpacity>
-              {idBackImage && (
+              {!!idBackImage && (
                 <TouchableOpacity
                   style={styles.removeButton}
                   onPress={() => setIdBackImage(null)}
@@ -544,7 +544,7 @@ const VerificationScreen = () => {
                   </>
                 )}
               </TouchableOpacity>
-              {selfieImage && (
+              {!!selfieImage && (
                 <TouchableOpacity
                   style={styles.removeButton}
                   onPress={() => setSelfieImage(null)}

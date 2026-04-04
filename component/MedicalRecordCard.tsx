@@ -125,7 +125,7 @@ const MedicalRecordCard: React.FC<MedicalRecordCardProps> = ({
                 color={colors.gray}
               />
               <Text style={styles.metaText}>{date}</Text>
-              {testCount && (
+              {!!testCount && (
                 <>
                   <View style={styles.metaDivider} />
                   <Ionicons
@@ -143,7 +143,7 @@ const MedicalRecordCard: React.FC<MedicalRecordCardProps> = ({
         </View>
 
         {/* Doctor Info */}
-        {doctor && (
+        {!!doctor && (
           <View style={styles.doctorRow}>
             <Ionicons
               name="medical"

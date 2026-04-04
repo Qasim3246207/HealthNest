@@ -423,7 +423,7 @@ const DeliveryProfile = () => {
                 </View>
               </View>
 
-              {delivery.vehicleType && (
+              {!!delivery.vehicleType && (
                 <View style={styles.infoRow}>
                   <View
                     style={[

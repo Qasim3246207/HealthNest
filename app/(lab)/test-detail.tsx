@@ -7,7 +7,9 @@ import {
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator
+  ActivityIndicator,
+  FlatList,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,14 +19,22 @@ import AppButton from "@/component/AppButton";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import { useToast } from "@/component/Toast/ToastProvider";
 import LabTestService, { LabTestRequest } from "@/services/LabTestService";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import NotificationService from "@/services/NotificationService";
 
 const TestDetailScreen = () => {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const toast = useToast();
+  const { getAllUsers } = useAuthContext();
 
   const [loading, setLoading] = useState(true);
   const [testDetail, setTestDetail] = useState<LabTestRequest | null>(null);
+
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSamplerModal, setShowSamplerModal] = useState(false);
+  const [samplers, setSamplers] = useState<any[]>([]);
+  const [loadingSamplers, setLoadingSamplers] = useState(false);
 
   useEffect(() => {
     if (!id || typeof id !== "string") return;
@@ -60,8 +70,6 @@ const TestDetailScreen = () => {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-
   const statusFlow = ["pending", "processing", "completed"];
 
   const getStatusColor = (status: string) => {
@@ -94,17 +102,17 @@ const TestDetailScreen = () => {
     if (!id || typeof id !== "string" || !testDetail) return;
     try {
       if (newStatus === "completed") {
-         await LabTestService.updateTestRequestStatus(
-           id,
-           newStatus as any,
-           testDetail,
-           {
-              reportUrl: "https://example.com/dummy-report.pdf", // Dummy report url
-              reportNotes: "Test successfully completed."
-           }
-         );
+        await LabTestService.updateTestRequestStatus(
+          id,
+          newStatus as any,
+          testDetail,
+          {
+            reportUrl: "https://example.com/dummy-report.pdf", // Dummy report url
+            reportNotes: "Test successfully completed.",
+          }
+        );
       } else {
-         await LabTestService.updateTestRequestStatus(id, newStatus as any, testDetail);
+        await LabTestService.updateTestRequestStatus(id, newStatus as any, testDetail);
       }
 
       setTestDetail((prev) =>
@@ -119,6 +127,74 @@ const TestDetailScreen = () => {
   const handleComplete = () => {
     handleStatusChange("completed");
     setShowConfirmModal(false);
+  };
+
+  const fetchSamplers = async () => {
+    setLoadingSamplers(true);
+    try {
+      const users = await getAllUsers("delivery");
+      const validSamplers = users.filter(
+        (u: any) => u.deliveryBoyType === "home_sampling"
+      );
+      console.log("Filtered valid samplers:", validSamplers);
+      setSamplers(validSamplers);
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to load samplers.");
+    } finally {
+      setLoadingSamplers(false);
+    }
+  };
+
+  const handleAssignSampler = async (sampler: any) => {
+    if (!testDetail) return;
+    try {
+      const samplerName =
+        `${sampler.firstname || ""} ${sampler.lastname || ""}`.trim() ||
+        "Home Sampler";
+      await LabTestService.updateTestRequestStatus(testDetail.id, "pending", testDetail, {
+        assignedSamplerId: sampler.uid,
+        assignedSamplerName: samplerName,
+      });
+
+      setTestDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              assignedSamplerId: sampler.uid,
+              assignedSamplerName: samplerName,
+            }
+          : null
+      );
+
+      // Notify sampler
+      await NotificationService.createNotification(
+        sampler.uid,
+        "appointment",
+        "New Home Sampling Assigned",
+        `You have been assigned a new sample collection for ${testDetail.userName}.`,
+        { testRequestId: testDetail.id }
+      );
+      // Notify patient
+      await NotificationService.createNotification(
+        testDetail.userId,
+        "appointment",
+        "Home Sampler Assigned",
+        `A home sampler (${samplerName}) has been assigned to your lab test.`,
+        { testRequestId: testDetail.id }
+      );
+
+      toast.success(`Successfully assigned ${samplerName} as home sampler!`);
+      setShowSamplerModal(false);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to assign sampler");
+    }
+  };
+
+  const handleOpenSamplerModal = () => {
+    setShowSamplerModal(true);
+    fetchSamplers();
   };
 
   if (loading) {
@@ -303,10 +379,10 @@ const TestDetailScreen = () => {
             </View>
           </View>
 
-          {/* Notes */}
-          {testDetail.notes && (
-             <View style={styles.card}>
-               <Text style={styles.sectionTitle}>Notes / Instructions</Text>
+            {/* Notes */}
+            {!!testDetail.notes && (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Notes / Instructions</Text>
                <View style={styles.notesContainer}>
                  <Ionicons
                    name="information-circle"
@@ -324,6 +400,48 @@ const TestDetailScreen = () => {
 
       {/* Action Footer */}
       <View style={styles.footer}>
+        {!!testDetail.assignedSamplerId && (
+          <AppButton
+            title="View Assigned Sampler"
+            onPress={() =>
+              router.push({
+                pathname: "/(protected)/sample-collector-profile" as any,
+                params: {
+                  id: testDetail.assignedSamplerId,
+                  name: testDetail.assignedSamplerName || "Home Sampler",
+                  avatar: "",
+                },
+              })
+            }
+            style={{ marginBottom: 12, backgroundColor: "#5E35B1" }}
+          />
+        )}
+
+        {testDetail.collectionType === "home_sampling" && !testDetail.assignedSamplerId && testDetail.status === "pending" && (
+          <AppButton
+            title="Assign Home Sampler"
+            onPress={handleOpenSamplerModal}
+            style={{ marginBottom: 12 }}
+          />
+        )}
+
+        {testDetail.collectionType === "home_sampling" && !!testDetail.assignedSamplerId && (
+          <AppButton
+            title={testDetail.assignedSamplerName ? `View ${testDetail.assignedSamplerName}` : "View Assigned Sampler"}
+            onPress={() =>
+              router.push({
+                pathname: "/(protected)/sample-collector-profile",
+                params: {
+                  id: testDetail.assignedSamplerId,
+                  name: testDetail.assignedSamplerName || "Home Sampler",
+                  avatar: "",
+                },
+              })
+            }
+            style={{ marginBottom: 12 }}
+          />
+        )}
+
         {testDetail.status === "pending" && (
           <AppButton
             title="Start Processing"
@@ -346,6 +464,70 @@ const TestDetailScreen = () => {
         onConfirm={handleComplete}
         onCancel={() => setShowConfirmModal(false)}
       />
+
+      <Modal
+        visible={showSamplerModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowSamplerModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Home Sampler</Text>
+            <TouchableOpacity
+              style={styles.closeModalBtn}
+              onPress={() => setShowSamplerModal(false)}
+            >
+              <Ionicons name="close" size={24} color="#333" />
+            </TouchableOpacity>
+
+            {loadingSamplers ? (
+              <ActivityIndicator
+                size="large"
+                color={colors.primary}
+                style={{ marginTop: 20 }}
+              />
+            ) : samplers.length === 0 ? (
+              <Text
+                style={{ textAlign: "center", marginTop: 20, color: "#666" }}
+              >
+                No registered home samplers found.
+              </Text>
+            ) : (
+              <FlatList
+                data={samplers}
+                keyExtractor={(item) => item.uid}
+                style={{ marginTop: 10 }}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={styles.samplerItem}
+                    onPress={() => handleAssignSampler(item)}
+                  >
+                    <View style={styles.samplerAvatar}>
+                      <Ionicons name="person" size={24} color="#FFF" />
+                    </View>
+                    <View style={styles.samplerInfo}>
+                      <Text style={styles.samplerName}>
+                        {item.firstname} {item.lastname}
+                      </Text>
+                      <View style={styles.ratingRow}>
+                        <Ionicons name="star" size={14} color="#FFC107" />
+                        <Text style={styles.ratingText}>4.8 Rating</Text>
+                      </View>
+                    </View>
+                    <AppButton
+                      title="Assign"
+                      onPress={() => handleAssignSampler(item)}
+                      containerStyle={styles.assignBtn}
+                      textStyle={styles.assignBtnText}
+                    />
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -609,6 +791,74 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: "#FFF",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    height: "60%",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: Fonts.bold,
+    color: "#333",
+    marginBottom: 10,
+  },
+  closeModalBtn: {
+    position: "absolute",
+    top: 20,
+    right: 20,
+    zIndex: 10,
+  },
+  samplerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E0E0E0",
+  },
+  samplerAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  samplerInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  samplerName: {
+    fontSize: 16,
+    fontFamily: Fonts.semiBold,
+    color: "#333",
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  ratingText: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "#666",
+    marginLeft: 4,
+  },
+  assignBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    minHeight: 30,  
+  },
+  assignBtnText: {
+    fontSize: 14,
   },
 });
 
