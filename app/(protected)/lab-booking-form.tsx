@@ -206,7 +206,7 @@ const LabBookingForm = () => {
                 entityId: testRequestId,
                 entityType: "lab_test",
                 amount: totalAmount.toString(),
-                permitCash: "false" // explicitly disallow cash for lab visit
+                permitCash: selectedTestType === "Home" ? "true" : "false"
               }
             });
           } catch (error) {
@@ -375,7 +375,7 @@ const LabBookingForm = () => {
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Book Tests</Text>
-            {labName && <Text style={styles.headerSubtitle}>{labName}</Text>}
+            {!!labName && <Text style={styles.headerSubtitle}>{labName}</Text>}
           </View>
           <View style={styles.headerIcon}>
             <Ionicons name="calendar" size={22} color="rgba(255,255,255,0.9)" />
@@ -587,124 +587,41 @@ const LabBookingForm = () => {
                     maxLength={6}
                   />
                 </View>
-
-                {/* Find Home Sampling Provider */}
-                <TouchableOpacity
-                  style={styles.findSamplerButton}
-                  onPress={() => {
-                    // Validate home sampling form fields first
-                    if (
-                      !formik.values.fullName ||
-                      formik.values.fullName.length < 2
-                    ) {
-                      formik.setFieldTouched("fullName", true);
-                      return;
-                    }
-                    if (
-                      !formik.values.email ||
-                      !formik.values.email.includes("@")
-                    ) {
-                      formik.setFieldTouched("email", true);
-                      return;
-                    }
-                    if (
-                      !formik.values.phone ||
-                      formik.values.phone.length < 10
-                    ) {
-                      formik.setFieldTouched("phone", true);
-                      return;
-                    }
-                    if (
-                      !formik.values.address ||
-                      formik.values.address.length < 10
-                    ) {
-                      formik.setFieldTouched("address", true);
-                      return;
-                    }
-                    if (!formik.values.city) {
-                      formik.setFieldTouched("city", true);
-                      return;
-                    }
-                    if (
-                      !formik.values.zipCode ||
-                      formik.values.zipCode.length < 5
-                    ) {
-                      formik.setFieldTouched("zipCode", true);
-                      return;
-                    }
-
-                    router.push({
-                      pathname: "/(protected)/request-medicine",
-                      params: {
-                        mode: "home_sampling",
-                        labId: labId as string,
-                        labName: labName as string,
-                        selectedServices: selectedServices as string,
-                        patientName: formik.values.fullName,
-                        patientEmail: formik.values.email,
-                        patientPhone: formik.values.phone,
-                        patientAge: formik.values.age,
-                        patientAddress: formik.values.address,
-                        patientCity: formik.values.city,
-                        patientZipCode: formik.values.zipCode,
-                        referringDoctor: formik.values.referringDoctor,
-                        notes: formik.values.notes,
-                        totalAmount: totalAmount.toString(),
-                      },
-                    });
-                  }}
-                >
-                  <Ionicons
-                    name="flask-outline"
-                    size={20}
-                    color={colors.white}
-                  />
-                  <Text style={styles.findSamplerText}>
-                    Find Sample Collector
-                  </Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={18}
-                    color={colors.white}
-                  />
-                </TouchableOpacity>
               </View>
             )}
 
-            {/* Appointment Schedule - Only for Lab Visit (not Home Collection) */}
-            {selectedTestType !== "Home" && (
-              <View style={[styles.section, { gap: 8 }]}>
-                <Text style={appStyles.sectionTitle}>Schedule Appointment</Text>
-                <TouchableOpacity onPress={() => setDatePickerVisible(true)}>
-                  <FormInput
-                    placeholder="Preferred Date (MM/DD/YYYY)"
-                    value={formik.values.preferredDate}
-                    editable={false}
-                    pointerEvents="none"
-                    error={
-                      formik.touched.preferredDate
-                        ? formik.errors.preferredDate
-                        : undefined
-                    }
-                    RightIcon={CalendarIcon}
-                  />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setTimePickerVisible(true)}>
-                  <FormInput
-                    placeholder="Preferred Time (HH:MM AM/PM)"
-                    value={formik.values.preferredTime}
-                    editable={false}
-                    pointerEvents="none"
-                    error={
-                      formik.touched.preferredTime
-                        ? formik.errors.preferredTime
-                        : undefined
-                    }
-                    RightIcon={ClockIcon}
-                  />
-                </TouchableOpacity>
-              </View>
-            )}
+            {/* Appointment Schedule */}
+            <View style={[styles.section, { gap: 8 }]}>
+              <Text style={appStyles.sectionTitle}>Schedule Appointment</Text>
+              <TouchableOpacity onPress={() => setDatePickerVisible(true)}>
+                <FormInput
+                  placeholder="Preferred Date (MM/DD/YYYY)"
+                  value={formik.values.preferredDate}
+                  editable={false}
+                  pointerEvents="none"
+                  error={
+                    formik.touched.preferredDate
+                      ? formik.errors.preferredDate
+                      : undefined
+                  }
+                  RightIcon={CalendarIcon}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setTimePickerVisible(true)}>
+                <FormInput
+                  placeholder="Preferred Time (HH:MM AM/PM)"
+                  value={formik.values.preferredTime}
+                  editable={false}
+                  pointerEvents="none"
+                  error={
+                    formik.touched.preferredTime
+                      ? formik.errors.preferredTime
+                      : undefined
+                  }
+                  RightIcon={ClockIcon}
+                />
+              </TouchableOpacity>
+            </View>
 
             {/* Additional Notes */}
             <View style={styles.section}>
@@ -740,18 +657,15 @@ const LabBookingForm = () => {
             </View>
           </ScrollView>
 
-          {/* Bottom Button */}
-          {selectedTestType !== "Home" && (
+            {/* Bottom Button */}
             <View style={styles.bottomContainer}>
               <AppButton
                 title="Confirm Booking"
                 onPress={formik.handleSubmit}
-                disabled={!isFormValid()}
+                disabled={!isFormValid() || formik.isSubmitting}
+                loading={formik.isSubmitting}
               />
-            </View>
-          )}
-
-          <DateTimePickerModal
+            </View>          <DateTimePickerModal
             isVisible={isDatePickerVisible}
             mode="date"
             onConfirm={(date) => handleDateConfirm(date, formik.setFieldValue)}

@@ -63,16 +63,14 @@ const PremiumActionCard: React.FC<PremiumActionCardProps> = ({
         
         <View style={styles.content}>
           <Text style={styles.title}>{title}</Text>
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
         </View>
-        
-        {badge && (
+
+        {!!badge && (
           <View style={[styles.badge, { backgroundColor: color }]}>
             <Text style={styles.badgeText}>{badge}</Text>
           </View>
-        )}
-        
-        {chevron && (
+        )}        {chevron && (
           <Ionicons name="chevron-forward" size={20} color={colors.gray} />
         )}
       </TouchableOpacity>

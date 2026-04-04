@@ -2,6 +2,7 @@ import { colors, Fonts } from "@/constant/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import {
+    ActivityIndicator,
     StyleProp,
     StyleSheet,
     Text,
@@ -21,6 +22,7 @@ type Props = {
   gradientColors?: string[];
   gradientStart?: { x: number; y: number };
   gradientEnd?: { x: number; y: number };
+  loading?: boolean;
 };
 
 const AppButton = ({
@@ -34,6 +36,7 @@ const AppButton = ({
   gradientColors,
   gradientStart,
   gradientEnd,
+  loading,
 }: Props) => {
   const useGradient = !!gradientColors && !disabled;
   const effectiveGradient = gradientColors ?? [colors.primary, "#00D68F"];
@@ -46,7 +49,7 @@ const AppButton = ({
     <TouchableOpacity
       style={[styles.buttonStyle, containerStyle, style]}
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
       activeOpacity={0.7}
     >
       {useGradient ? (
@@ -61,16 +64,19 @@ const AppButton = ({
       ) : null}
 
       <View style={styles.contentContainer}>
-        {children}
+        {loading && (
+          <ActivityIndicator color={colors.white} style={{ marginRight: 8 }} />
+        )}
+        {!loading && children}
         {title ? (
           typeof title === "string" ? (
             <Text
               style={[styles.buttonTextStyle, styles.buttonText, textStyle]}
             >
-              {title}
+              {loading ? "Processing..." : title}
             </Text>
           ) : (
-            title
+            !loading && title
           )
         ) : null}
       </View>

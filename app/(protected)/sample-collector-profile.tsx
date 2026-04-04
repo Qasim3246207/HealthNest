@@ -454,7 +454,7 @@ const SampleCollectorProfile = () => {
                 </View>
               </View>
 
-              {delivery.vehicleType && (
+              {!!delivery.vehicleType && (
                 <View style={styles.infoRow}>
                   <View
                     style={[

@@ -213,14 +213,16 @@ const PaymentCheckoutScreen = () => {
     }
   };
 
-  const handleCloseSuccess = () => {
-    setShowSuccessModal(false);
-    if (transactionResult?.success) {
-      router.back();
-    }
-  };
-
-  return (
+    const handleCloseSuccess = () => {
+      setShowSuccessModal(false);
+      if (transactionResult?.success) {
+        if (entityType === "appointment" || entityType === "lab_test") {
+          router.replace("/(protected)/(tabs)/appointment");
+        } else {
+          router.back();
+        }
+      }
+    };  return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 

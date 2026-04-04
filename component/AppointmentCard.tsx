@@ -16,6 +16,10 @@ interface AppointmentCardProps {
   onComplete?: () => void;
   onPress?: () => void;
   onPay?: () => void; // New: callback for Payment
+  onChat?: () => void;
+  onViewSampler?: () => void;
+  onRate?: () => void;
+  onComplain?: () => void;
 }
 
 const AppointmentCard: React.FC<AppointmentCardProps> = ({
@@ -29,6 +33,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   onComplete,
   onPress,
   onPay,
+  onChat,
+  onViewSampler,
+  onRate,
+  onComplain,
 }) => {
   // Determine if viewing as provider (supports both old and new interface)
   const isProviderView = isProvider ?? userType === "nurse";
@@ -97,6 +105,12 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     userType === "user" ? providerImage : appointment.userImage;
   const displayRole = userType === "user" ? providerRole : "Patient";
 
+  // Check if we are dealing with a lab test with home sampler logic
+  const isLabTest = appointment.providerType === "lab";
+  const hasAssignedSampler = isLabTest && (appointment as any).originalTestRequest?.assignedSamplerId;
+  const isPendingOrAccepted = appointment.status === "pending" || appointment.status === "accepted";
+  const isPaymentDone = (appointment as any).paymentStatus === "completed" || isLabTest;
+
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
       <LinearGradient
@@ -124,7 +138,9 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               {appointment.status ? appointment.status.charAt(0).toUpperCase() +
                 appointment.status.slice(1).replace("_", " ") : 'Pending'}
             </Text>
-          </View>        <View style={styles.cardContent}>
+          </View>
+
+        <View style={styles.cardContent}>
           {/* Profile Section */}
           <View style={styles.profileSection}>
             <View style={styles.avatarContainer}>
@@ -165,14 +181,14 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </Text>
             </View>
 
-            {appointment.duration && (
+            {!!appointment.duration && (
               <View style={styles.detailRow}>
                 <Ionicons name="hourglass" size={16} color={colors.primary} />
                 <Text style={styles.detailText}>{appointment.duration}</Text>
               </View>
             )}
 
-            {appointment.address && (
+            {!!appointment.address && (
               <View style={styles.detailRow}>
                 <Ionicons name="location" size={16} color={colors.primary} />
                 <Text style={styles.detailText} numberOfLines={1}>
@@ -235,7 +251,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           )}
 
           {/* Notes if available */}
-          {appointment.notes && (
+          {!!appointment.notes && (
             <View style={styles.notesSection}>
               <Text style={styles.notesLabel}>Notes:</Text>
               <Text style={styles.notesText} numberOfLines={2}>
@@ -288,10 +304,12 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </View>
             )}
 
-            {/* Cancel Button for User */}
-            {userType === "user" && (appointment.status === "pending" || appointment.status === "accepted") ? (
-                <View style={styles.actionsContainer}>
-                  {(appointment.status === "pending" || appointment.status === "accepted") && (!appointment.paymentStatus || appointment.paymentStatus !== "completed") && onPay ? (
+          {/* Action Buttons for User (Patient) */}
+          {!isProviderView && userType === "user" && (
+            <View style={[styles.actionsContainer, { marginTop: 12, justifyContent: "flex-end" }]}>
+              {isPendingOrAccepted ? (
+                <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  {!isPaymentDone && onPay && (
                     <TouchableOpacity
                       style={[styles.actionButton, styles.payButton]}
                       onPress={onPay}
@@ -299,17 +317,73 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                       <Ionicons name="card" size={18} color={colors.white} />
                       <Text style={styles.payButtonText}>Pay Now</Text>
                     </TouchableOpacity>
-                  ) : null}
-                  <TouchableOpacity
-                    style={[styles.actionButton, styles.rejectButton]}
-                    onPress={onCancel}
-                  >
-                    <Ionicons name="close-circle" size={16} color="#F44336" />
-                    <Text style={styles.rejectButtonText}>Cancel</Text>
-                  </TouchableOpacity>
+                  )}
+
+                  {isLabTest && onViewSampler && (
+                    <TouchableOpacity
+                      style={[
+                        styles.actionButton,
+                        styles.infoButton,
+                        !hasAssignedSampler && { opacity: 0.5 },
+                      ]}
+                      onPress={onViewSampler}
+                      disabled={!hasAssignedSampler}
+                    >
+                      <Ionicons name="person-circle" size={16} color={colors.white} />
+                      <Text style={styles.acceptButtonText}>Home Sampler</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {onChat && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, styles.chatButton, !hasAssignedSampler && isLabTest && { opacity: 0.5 }]}
+                      onPress={onChat}
+                      disabled={!hasAssignedSampler && isLabTest}
+                    >
+                      <Ionicons name="chatbubbles" size={16} color={colors.white} />
+                      <Text style={styles.acceptButtonText}>Chat</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {onCancel && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, styles.rejectButton]}
+                      onPress={onCancel}
+                    >
+                      <Ionicons name="close-circle" size={16} color="#F44336" />
+                      <Text style={styles.rejectButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
-              ) : null}          {/* Price Info */}
-          {appointment.hourlyRate && (
+              ) : null}
+
+              {appointment.status === "completed" ? (
+                <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  {onRate && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: "#FFC107", paddingHorizontal: 12, paddingVertical: 8 }]}
+                      onPress={onRate}
+                    >
+                      <Ionicons name="star" size={16} color={colors.white} />
+                      <Text style={styles.acceptButtonText}>Rate</Text>
+                    </TouchableOpacity>
+                  )}
+                  {onComplain && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: "#607D8B", paddingHorizontal: 12, paddingVertical: 8 }]}
+                      onPress={onComplain}
+                    >
+                      <Ionicons name="warning" size={16} color={colors.white} />
+                      <Text style={styles.acceptButtonText}>Complain</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          {/* Price Info */}
+          {!!appointment.hourlyRate && (
             <View style={styles.priceContainer}>
               <Ionicons name="cash" size={16} color={colors.success} />
               <Text style={styles.priceText}>
@@ -474,6 +548,7 @@ const styles = StyleSheet.create({
   },
   acceptButton: {
     backgroundColor: colors.success,
+    flex: 1,
   },
   acceptButtonText: {
     fontSize: 14,
@@ -516,5 +591,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: Fonts.bold,
     color: colors.success,
+  },
+  chatButton: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+  },
+  infoButton: {
+    backgroundColor: "#5E35B1",
+    paddingHorizontal: 16,
   },
 });
