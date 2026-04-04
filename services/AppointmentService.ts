@@ -1,14 +1,14 @@
 import { db } from "@/config/firebase";
 import {
-  addDoc,
-  collection,
-  doc,
-  getDocs,
-  onSnapshot,
-  query,
-  Timestamp,
-  updateDoc,
-  where,
+    addDoc,
+    collection,
+    doc,
+    getDocs,
+    onSnapshot,
+    query,
+    Timestamp,
+    updateDoc,
+    where,
 } from "firebase/firestore";
 import NotificationService from "./NotificationService";
 
@@ -46,7 +46,7 @@ export interface Appointment {
   labBookingInfo?: {
     labId?: string;
     labName: string;
-    selectedServices: Array<{ name?: string; title?: string; price?: string }>;
+    selectedServices: { name?: string; title?: string; price?: string }[];
     patientName: string;
     patientEmail: string;
     patientPhone: string;
@@ -67,7 +67,12 @@ class AppointmentService {
     appointmentData: Omit<Appointment, "id" | "createdAt" | "updatedAt">,
   ): Promise<string> {
     try {
-      const docRef = await addDoc(collection(db, "appointments"), {
+      const collectionName =
+        appointmentData.providerType === "delivery"
+          ? "delivery_appointments"
+          : "nurse_appointments";
+
+      const docRef = await addDoc(collection(db, collectionName), {
         ...appointmentData,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
@@ -116,7 +121,12 @@ class AppointmentService {
     appointment: Appointment,
   ): Promise<void> {
     try {
-      await updateDoc(doc(db, "appointments", appointmentId), {
+      const collectionName =
+        appointment.providerType === "delivery"
+          ? "delivery_appointments"
+          : "nurse_appointments";
+
+      await updateDoc(doc(db, collectionName, appointmentId), {
         status,
         updatedAt: Timestamp.now(),
       });
@@ -192,20 +202,42 @@ class AppointmentService {
     callback: (appointments: Appointment[]) => void,
   ) {
     try {
-      const q = query(
-        collection(db, "appointments"),
+      const qNurse = query(
+        collection(db, "nurse_appointments"),
+        where("userId", "==", userId),
+      );
+      const qDelivery = query(
+        collection(db, "delivery_appointments"),
         where("userId", "==", userId),
       );
 
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        const appointments: Appointment[] = snapshot.docs.map((doc) => ({
+      let nurseAppointments: Appointment[] = [];
+      let deliveryAppointments: Appointment[] = [];
+
+      const notifyCallback = () => {
+        callback([...nurseAppointments, ...deliveryAppointments]);
+      };
+
+      const unsubscribeNurse = onSnapshot(qNurse, (snapshot) => {
+        nurseAppointments = snapshot.docs.map((doc) => ({
           id: doc.id,
           ...(doc.data() as Omit<Appointment, "id">),
         }));
-        callback(appointments);
+        notifyCallback();
       });
 
-      return unsubscribe;
+      const unsubscribeDelivery = onSnapshot(qDelivery, (snapshot) => {
+        deliveryAppointments = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...(doc.data() as Omit<Appointment, "id">),
+        }));
+        notifyCallback();
+      });
+
+      return () => {
+        unsubscribeNurse();
+        unsubscribeDelivery();
+      };
     } catch (error) {
       console.error("Error listening to user appointments:", error);
       throw error;
@@ -219,7 +251,7 @@ class AppointmentService {
   ) {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "nurse_appointments"),
         where("nurseId", "==", nurseId),
       );
 
@@ -242,7 +274,7 @@ class AppointmentService {
   async getNurseAppointments(nurseId: string): Promise<Appointment[]> {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "nurse_appointments"),
         where("nurseId", "==", nurseId),
         where("status", "in", ["pending", "accepted"]),
       );
@@ -310,7 +342,7 @@ class AppointmentService {
   async getDeliveryAppointments(deliveryId: string): Promise<Appointment[]> {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "delivery_appointments"),
         where("deliveryId", "==", deliveryId),
         where("status", "in", ["pending", "accepted"]),
       );
@@ -365,7 +397,7 @@ class AppointmentService {
   ) {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "delivery_appointments"),
         where("deliveryId", "==", deliveryId),
       );
 
@@ -391,7 +423,7 @@ class AppointmentService {
   ): Promise<boolean> {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "delivery_appointments"),
         where("userId", "==", userId),
         where("deliveryId", "==", deliveryId),
         where("status", "==", "accepted"),
@@ -411,7 +443,7 @@ class AppointmentService {
   ): Promise<boolean> {
     try {
       const q = query(
-        collection(db, "appointments"),
+        collection(db, "nurse_appointments"),
         where("userId", "==", userId),
         where("nurseId", "==", nurseId),
         where("status", "==", "accepted"),
@@ -432,9 +464,18 @@ class AppointmentService {
   ): Promise<boolean> {
     try {
       const providerField =
-        providerType === "delivery" ? "deliveryId" : "nurseId";
-      const q = query(
-        collection(db, "appointments"),
+        providerType === "delivery"
+          ? "deliveryId"
+          : providerType === "lab"
+            ? "labId"
+            : "nurseId";
+      const collectionName =
+          providerType === "delivery"
+            ? "delivery_appointments"
+            : providerType === "lab"
+              ? "lab_appointments"
+              : "nurse_appointments";      const q = query(
+        collection(db, collectionName),
         where("userId", "==", userId),
         where(providerField, "==", providerId),
         where("status", "==", "completed"),
@@ -450,13 +491,23 @@ class AppointmentService {
   // Check if a user has ANY completed appointment (for general feedback)
   async checkUserHasAnyCompletedAppointment(userId: string): Promise<boolean> {
     try {
-      const q = query(
-        collection(db, "appointments"),
+      const qNurse = query(
+        collection(db, "nurse_appointments"),
         where("userId", "==", userId),
         where("status", "==", "completed"),
       );
-      const snapshot = await getDocs(q);
-      return !snapshot.empty;
+      const qDelivery = query(
+        collection(db, "delivery_appointments"),
+        where("userId", "==", userId),
+        where("status", "==", "completed"),
+      );
+
+      const [snapNurse, snapDelivery] = await Promise.all([
+        getDocs(qNurse),
+        getDocs(qDelivery),
+      ]);
+
+      return !snapNurse.empty || !snapDelivery.empty;
     } catch (error) {
       console.error("Error checking any completed appointment:", error);
       return false;

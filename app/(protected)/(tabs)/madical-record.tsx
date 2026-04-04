@@ -53,7 +53,7 @@ const MedicalRecordScreen = () => {
     setRefreshing(true);
   };
 
-  const filterOptions: Array<{ label: FilterType; icon: keyof typeof Ionicons.glyphMap }> = [
+  const filterOptions: { label: FilterType; icon: keyof typeof Ionicons.glyphMap }[] = [
     { label: "All", icon: "grid" },
     { label: "Lab Reports", icon: "flask" },
     { label: "Prescriptions", icon: "document-text" },

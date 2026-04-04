@@ -1,26 +1,26 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ActivityIndicator,
-  FlatList,
-  Modal,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { colors, Fonts, sizes } from "@/constant/theme";
 import AppButton from "@/component/AppButton";
 import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import { useToast } from "@/component/Toast/ToastProvider";
-import LabTestService, { LabTestRequest } from "@/services/LabTestService";
+import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import NotificationService from "@/services/NotificationService";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Animated,
+    FlatList,
+    Modal,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const TestDetailScreen = () => {
   const router = useRouter();
@@ -109,14 +109,18 @@ const TestDetailScreen = () => {
           {
             reportUrl: "https://example.com/dummy-report.pdf", // Dummy report url
             reportNotes: "Test successfully completed.",
-          }
+          },
         );
       } else {
-        await LabTestService.updateTestRequestStatus(id, newStatus as any, testDetail);
+        await LabTestService.updateTestRequestStatus(
+          id,
+          newStatus as any,
+          testDetail,
+        );
       }
 
       setTestDetail((prev) =>
-        prev ? { ...prev, status: newStatus as any } : null
+        prev ? { ...prev, status: newStatus as any } : null,
       );
       toast.success(`Status updated to ${newStatus}`);
     } catch (e: any) {
@@ -134,7 +138,7 @@ const TestDetailScreen = () => {
     try {
       const users = await getAllUsers("delivery");
       const validSamplers = users.filter(
-        (u: any) => u.deliveryBoyType === "home_sampling"
+        (u: any) => u.deliveryBoyType === "home_sampling",
       );
       console.log("Filtered valid samplers:", validSamplers);
       setSamplers(validSamplers);
@@ -152,10 +156,15 @@ const TestDetailScreen = () => {
       const samplerName =
         `${sampler.firstname || ""} ${sampler.lastname || ""}`.trim() ||
         "Home Sampler";
-      await LabTestService.updateTestRequestStatus(testDetail.id, "pending", testDetail, {
-        assignedSamplerId: sampler.uid,
-        assignedSamplerName: samplerName,
-      });
+      await LabTestService.updateTestRequestStatus(
+        testDetail.id,
+        "pending",
+        testDetail,
+        {
+          assignedSamplerId: sampler.uid,
+          assignedSamplerName: samplerName,
+        },
+      );
 
       setTestDetail((prev) =>
         prev
@@ -164,7 +173,7 @@ const TestDetailScreen = () => {
               assignedSamplerId: sampler.uid,
               assignedSamplerName: samplerName,
             }
-          : null
+          : null,
       );
 
       // Notify sampler
@@ -173,7 +182,7 @@ const TestDetailScreen = () => {
         "appointment",
         "New Home Sampling Assigned",
         `You have been assigned a new sample collection for ${testDetail.userName}.`,
-        { testRequestId: testDetail.id }
+        { testRequestId: testDetail.id },
       );
       // Notify patient
       await NotificationService.createNotification(
@@ -181,7 +190,7 @@ const TestDetailScreen = () => {
         "appointment",
         "Home Sampler Assigned",
         `A home sampler (${samplerName}) has been assigned to your lab test.`,
-        { testRequestId: testDetail.id }
+        { testRequestId: testDetail.id },
       );
 
       toast.success(`Successfully assigned ${samplerName} as home sampler!`);
@@ -279,7 +288,9 @@ const TestDetailScreen = () => {
                     { color: getStatusColor(testDetail.status) },
                   ]}
                 >
-                  {testDetail.status ? testDetail.status.toUpperCase() : "PENDING"}
+                  {testDetail.status
+                    ? testDetail.status.toUpperCase()
+                    : "PENDING"}
                 </Text>
               </View>
             </View>
@@ -379,19 +390,19 @@ const TestDetailScreen = () => {
             </View>
           </View>
 
-            {/* Notes */}
-            {!!testDetail.notes && (
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Notes / Instructions</Text>
-               <View style={styles.notesContainer}>
-                 <Ionicons
-                   name="information-circle"
-                   size={20}
-                   color={colors.primary}
-                 />
-                 <Text style={styles.notesText}>{testDetail.notes}</Text>
-               </View>
-             </View>
+          {/* Notes */}
+          {!!testDetail.notes && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Notes / Instructions</Text>
+              <View style={styles.notesContainer}>
+                <Ionicons
+                  name="information-circle"
+                  size={20}
+                  color={colors.primary}
+                />
+                <Text style={styles.notesText}>{testDetail.notes}</Text>
+              </View>
+            </View>
           )}
 
           <View style={{ height: 40 }} />
@@ -400,47 +411,73 @@ const TestDetailScreen = () => {
 
       {/* Action Footer */}
       <View style={styles.footer}>
-        {!!testDetail.assignedSamplerId && (
-          <AppButton
-            title="View Assigned Sampler"
-            onPress={() =>
-              router.push({
-                pathname: "/(protected)/sample-collector-profile" as any,
-                params: {
-                  id: testDetail.assignedSamplerId,
-                  name: testDetail.assignedSamplerName || "Home Sampler",
-                  avatar: "",
-                },
-              })
-            }
-            style={{ marginBottom: 12, backgroundColor: "#5E35B1" }}
-          />
-        )}
+        {testDetail.collectionType === "home_sampling" &&
+          !testDetail.assignedSamplerId &&
+          testDetail.status === "pending" && (
+            <AppButton
+              title="Assign Home Sampler"
+              onPress={handleOpenSamplerModal}
+              style={{ marginBottom: 12 }}
+            />
+          )}
 
-        {testDetail.collectionType === "home_sampling" && !testDetail.assignedSamplerId && testDetail.status === "pending" && (
-          <AppButton
-            title="Assign Home Sampler"
-            onPress={handleOpenSamplerModal}
-            style={{ marginBottom: 12 }}
-          />
-        )}
-
-        {testDetail.collectionType === "home_sampling" && !!testDetail.assignedSamplerId && (
-          <AppButton
-            title={testDetail.assignedSamplerName ? `View ${testDetail.assignedSamplerName}` : "View Assigned Sampler"}
-            onPress={() =>
-              router.push({
-                pathname: "/(protected)/sample-collector-profile",
-                params: {
-                  id: testDetail.assignedSamplerId,
-                  name: testDetail.assignedSamplerName || "Home Sampler",
-                  avatar: "",
-                },
-              })
-            }
-            style={{ marginBottom: 12 }}
-          />
-        )}
+        {testDetail.collectionType === "home_sampling" &&
+          !!testDetail.assignedSamplerId && (
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                marginBottom: 12,
+              }}
+            >
+              <AppButton
+                title="Chat"
+                onPress={() => {
+                  router.push({
+                    pathname: "/(protected)/delivery-chat-detail" as any,
+                    params: {
+                      deliveryId: testDetail.assignedSamplerId,
+                      deliveryName:
+                        testDetail.assignedSamplerName || "Home Sampler",
+                      deliveryAvatar: "",
+                    },
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  marginRight: 8,
+                  backgroundColor: colors.primary,
+                }}
+              />
+              <AppButton
+                title={
+                  testDetail.assignedSamplerName
+                    ? `View ${testDetail.assignedSamplerName}`
+                    : "View Assigned Sampler"
+                }
+                onPress={() => {
+                  const collectionAddress = testDetail.address || "";
+                  router.push({
+                    pathname: "/(protected)/sample-collector-profile",
+                    params: {
+                      id: testDetail.assignedSamplerId,
+                      name: testDetail.assignedSamplerName || "Home Sampler",
+                      avatar: "",
+                      labId: testDetail.labId || "",
+                      labName: "Your Lab", // Not strictly needed for lab view, but keeping consistency
+                      selectedServices: JSON.stringify(testDetail.tests || []),
+                      // For the Lab, show ONLY the sampler amount
+                      totalAmount:
+                        (testDetail as any).samplerFee?.toString() || "300", // Fallback to 300 if sampler fee not explictly set
+                      patientAddress: collectionAddress,
+                      viewMode: "lab",
+                    },
+                  });
+                }}
+                style={{ flex: 2 }}
+              />
+            </View>
+          )}
 
         {testDetail.status === "pending" && (
           <AppButton
@@ -515,12 +552,52 @@ const TestDetailScreen = () => {
                         <Text style={styles.ratingText}>4.8 Rating</Text>
                       </View>
                     </View>
-                    <AppButton
-                      title="Assign"
-                      onPress={() => handleAssignSampler(item)}
-                      containerStyle={styles.assignBtn}
-                      textStyle={styles.assignBtnText}
-                    />
+                    <View style={{ flexDirection: "column", gap: 6 }}>
+                      <AppButton
+                        title="View Profile"
+                        onPress={() => {
+                          setShowSamplerModal(false);
+                          const collectionAddress = testDetail.address || "";
+                          router.push({
+                            pathname: "/(protected)/sample-collector-profile",
+                            params: {
+                              id: item.uid,
+                              name:
+                                `${item.firstname || ""} ${item.lastname || ""}`.trim() ||
+                                "Home Sampler",
+                              avatar: "",
+                              labId: testDetail.labId || "",
+                              labName: "Your Lab",
+                              selectedServices: JSON.stringify(
+                                testDetail.tests || [],
+                              ),
+                              totalAmount:
+                                (testDetail as any).samplerFee?.toString() ||
+                                "300",
+                              patientAddress: collectionAddress,
+                              viewMode: "lab",
+                            },
+                          });
+                        }}
+                        style={{
+                          backgroundColor: "#5E35B1",
+                          paddingVertical: 6,
+                          paddingHorizontal: 12,
+                          minHeight: 32,
+                        }}
+                        textStyle={{ fontSize: 12 }}
+                      />
+                      <AppButton
+                        title="Assign"
+                        onPress={() => handleAssignSampler(item)}
+                        style={{
+                          paddingVertical: 6,
+                          paddingHorizontal: 12,
+                          minHeight: 32,
+                        }}
+                        textStyle={{ fontSize: 12 }}
+                      />
+                    </View>
                   </TouchableOpacity>
                 )}
               />
@@ -855,7 +932,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    minHeight: 30,  
+    minHeight: 30,
   },
   assignBtnText: {
     fontSize: 14,

@@ -159,7 +159,7 @@ const Reports = () => {
     return matchesSearch && matchesFilter;
   });
 
-  const filterOptions: Array<{ label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  const filterOptions: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { label: "All", icon: "grid" },
     { label: "Ready", icon: "checkmark-circle" },
     { label: "Sent", icon: "paper-plane" },

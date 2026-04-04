@@ -23,19 +23,19 @@ interface NurseCardProps {
     label: string;
     color: string;
   };
-  details?: Array<{
+  details?: {
     icon: keyof typeof Ionicons.glyphMap;
     text: string;
     color?: string;
-  }>;
+  }[];
   location?: string;
   price?: string;
-  actions?: Array<{
+  actions?: {
     label: string;
     icon?: keyof typeof Ionicons.glyphMap;
     onPress: () => void;
     isPrimary?: boolean;
-  }>;
+  }[];
   chatBadgeCount?: number;
 }
 

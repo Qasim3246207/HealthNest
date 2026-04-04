@@ -102,13 +102,13 @@ const TestRequests = () => {
     return matchesSearch && matchesFilter && matchesType;
   });
 
-  const typeFilterOptions: Array<{ label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  const typeFilterOptions: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { label: "All", icon: "grid" },
     { label: "Home Sampling", icon: "home" },
     { label: "Lab Visit", icon: "business" },
   ];
 
-  const statusFilterOptions: Array<{ label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  const statusFilterOptions: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { label: "All", icon: "grid" },
     { label: "Pending", icon: "alert-circle" },
     { label: "Confirmed", icon: "checkmark-circle" },

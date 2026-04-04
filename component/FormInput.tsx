@@ -22,7 +22,7 @@ interface FormInputProps extends TextInputProps {
   RightIcon?: React.FC<SvgProps> | React.ReactNode;
   isPassword?: boolean;
   isDropdown?: boolean;
-  data?: Array<{ label: string; value: string }>;
+  data?: { label: string; value: string }[];
   onDropdownChange?: (item: { label: string; value: string }) => void;
   labelField?: string;
   valueField?: string;
