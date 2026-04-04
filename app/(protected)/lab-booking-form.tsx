@@ -173,25 +173,30 @@ const LabBookingForm = () => {
           try {
             const tests = services.map((s: any) => s.name || s.title || "Test");
 
-            const testRequestId = await LabTestService.createTestRequest({
-              userId: user.uid,
-              userName: formik.values.fullName,
-              userPhone: formik.values.phone,
-              labId: labId as string,
-              labName: labName as string,
-              testType: tests.length > 1 ? "Multiple" : "Single",
-              tests: tests,
-              sampleType: "Blood/Urine", // default or derived
-              collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
-              scheduledDate: formik.values.preferredDate,
-              scheduledTime: formik.values.preferredTime,
-              priority: "normal",
-              address: formik.values.address,
-              notes: formik.values.notes,
-              doctorName: formik.values.referringDoctor,
-            });
-
-            // Ensure notification is sent to lab
+              const testRequestId = await LabTestService.createTestRequest({
+                userId: user.uid,
+                userName: formik.values.fullName,
+                userPhone: formik.values.phone,
+                labId: labId as string,
+                labName: labName as string,
+                testType: tests.length > 1 ? "Multiple" : "Single",
+                tests: tests,
+                sampleType: "Blood/Urine", // default or derived
+                collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+                scheduledDate: formik.values.preferredDate,
+                scheduledTime: formik.values.preferredTime,
+                priority: "normal",
+                address: formik.values.address,
+                notes: formik.values.notes,
+                doctorName: formik.values.referringDoctor,
+                services: services.map((s: any) => ({
+                  name: s.name || s.title || "Test",
+                  price: s.price || "0"
+                })),
+                totalAmount: totalAmount.toString(),
+                labAmount: (totalAmount - (selectedTestType === "Home" ? 500 : 0)).toString(),
+                samplerAmount: selectedTestType === "Home" ? "500" : "0"
+              });            // Ensure notification is sent to lab
             await NotificationService.createNotification(
               labId as string,
               "appointment",
@@ -315,25 +320,30 @@ const LabBookingForm = () => {
       try {
         const tests = services.map((s: any) => s.name || s.title || "Test");
         
-        await LabTestService.createTestRequest({
-          userId: user.uid,
-          userName: formik.values.fullName,
-          userPhone: formik.values.phone,
-          labId: labId as string,
-          labName: labName as string,
-          testType: tests.length > 1 ? "Multiple" : "Single",
-          tests: tests,
-          sampleType: "Blood/Urine", // default or derived
-          collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
-          scheduledDate: formik.values.preferredDate,
-          scheduledTime: formik.values.preferredTime,
-          priority: "normal",
-          address: formik.values.address,
-          notes: formik.values.notes,
-          doctorName: formik.values.referringDoctor,
-        });
-
-        // Ensure notification is sent to lab
+          await LabTestService.createTestRequest({
+            userId: user.uid,
+            userName: formik.values.fullName,
+            userPhone: formik.values.phone,
+            labId: labId as string,
+            labName: labName as string,
+            testType: tests.length > 1 ? "Multiple" : "Single",
+            tests: tests,
+            sampleType: "Blood/Urine", // default or derived
+            collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+            scheduledDate: formik.values.preferredDate,
+            scheduledTime: formik.values.preferredTime,
+            priority: "normal",
+            address: formik.values.address,
+            notes: formik.values.notes,
+            doctorName: formik.values.referringDoctor,
+            services: services.map((s: any) => ({
+              name: s.name || s.title || "Test",
+              price: s.price || "0"
+            })),
+            totalAmount: totalAmount.toString(),
+            labAmount: (totalAmount - (selectedTestType === "Home" ? 500 : 0)).toString(),
+            samplerAmount: selectedTestType === "Home" ? "500" : "0"
+          });        // Ensure notification is sent to lab
         await NotificationService.createNotification(
           labId as string,
           "appointment",

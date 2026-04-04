@@ -51,6 +51,11 @@ export interface LabTestRequest {
   doctorName?: string;
   assignedSamplerId?: string;
   assignedSamplerName?: string;
+  // Payment Info
+  services?: { name: string; price: string }[];
+  totalAmount?: string;
+  labAmount?: string;
+  samplerAmount?: string;
   // Report
   reportUrl?: string;
   reportNotes?: string;

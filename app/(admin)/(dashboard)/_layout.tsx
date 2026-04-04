@@ -1,6 +1,7 @@
 import CustomTabBar from "@/component/CustomTabBar";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import FeedbackComplaintService, { Complaint } from "@/services/FeedbackComplaintService";
+import VerificationService from "@/services/VerificationService";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -29,17 +30,12 @@ export default function DashboardLayout() {
 
   // Listen for pending verifications (BNPL + Identity)
   useEffect(() => {
-    // This would need VerificationService listener - for now use complaints as indicator
-    // The badge on Dashboard will show pending complaints that need attention
-    const unsubscribe = FeedbackComplaintService.listenToComplaints(
-      (complaints: Complaint[]) => {
-        // Count new complaints (last 24 hours) that are pending
-        const now = Date.now();
-        const oneDayAgo = now - (24 * 60 * 60 * 1000);
-        const newPendingCount = complaints.filter(
-          (c) => c.status === "pending" && c.createdAt.toMillis() > oneDayAgo
+    const unsubscribe = VerificationService.listenToVerificationRequests(
+      (requests) => {
+        const pendingCount = requests.filter(
+          (r) => r.status === "pending" || r.status === "under_review"
         ).length;
-        setPendingVerificationsBadge(newPendingCount);
+        setPendingVerificationsBadge(pendingCount);
       }
     );
 
@@ -150,3 +146,4 @@ export default function DashboardLayout() {
     </Tabs>
   );
 }
+

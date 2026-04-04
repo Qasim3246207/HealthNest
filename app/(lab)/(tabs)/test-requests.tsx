@@ -249,7 +249,7 @@ const TestRequests = () => {
                   </View>
                 </View>
 
-                {/* Collection Type Badge */}
+                {/* Test type shown inline with collection type */}
                 <View style={styles.collectionTypeBadge}>
                   <Ionicons
                     name={request.collectionType === "home_sampling" ? "home" : "business"}
@@ -274,22 +274,10 @@ const TestRequests = () => {
                   </Text>
                 </View>
 
-                <View style={styles.testInfo}>
-                  <View style={styles.testRow}>
-                    <Ionicons name="flask-outline" size={16} color={colors.gray} />
-                    <Text style={styles.testLabel}>{request.testType}</Text>
-                  </View>
-                  <View style={styles.testRow}>
-                    <Ionicons name="water-outline" size={16} color={colors.gray} />
-                    <Text style={styles.testLabel}>Sample: {request.sampleType}</Text>
-                  </View>
-                  {request.doctorName && (
-                    <View style={styles.testRow}>
-                      <Ionicons name="medkit-outline" size={16} color={colors.gray} />
-                      <Text style={styles.testLabel}>Referred by: {request.doctorName}</Text>
-                    </View>
-                  )}
-                </View>
+                {/* Brief test name */}
+                <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: colors.text, marginBottom: 6 }} numberOfLines={1}>
+                  {request.testType} — {request.tests?.join(", ")}
+                </Text>
 
                 {request.address && (
                   <View style={styles.addressContainer}>

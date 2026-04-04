@@ -5,6 +5,7 @@ import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import NotificationService from "@/services/NotificationService";
+import ChatService from "@/services/ChatService";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -116,6 +117,35 @@ const TestDetailScreen = () => {
           id,
           newStatus as any,
           testDetail,
+        );
+      }
+
+      // Auto-send chat message to assigned home sampler when processing starts
+      if (
+        newStatus === "processing" &&
+        testDetail.collectionType === "home_sampling" &&
+        testDetail.assignedSamplerId
+      ) {
+        const samplerEarnings = testDetail.samplerAmount || "500";
+        const autoMessage =
+          `📋 New Home Sampling Assignment\n\n` +
+          `👤 Patient: ${testDetail.userName}\n` +
+          `📞 Phone: ${testDetail.userPhone}\n` +
+          `📍 Address: ${testDetail.address || "Not provided"}\n` +
+          `🧪 Test: ${testDetail.tests?.join(", ") || testDetail.testType}\n` +
+          `📅 Date: ${testDetail.scheduledDate}\n` +
+          `⏰ Time: ${testDetail.scheduledTime}\n` +
+          `💰 Your Earnings: Rs. ${samplerEarnings}\n\n` +
+          `Please collect the sample at the given address. Thank you!`;
+
+        await ChatService.sendAutoMessage(
+          testDetail.userId,
+          testDetail.userName,
+          testDetail.userImage || "",
+          testDetail.assignedSamplerId,
+          testDetail.assignedSamplerName || "Home Sampler",
+          "",
+          autoMessage,
         );
       }
 
@@ -390,6 +420,25 @@ const TestDetailScreen = () => {
             </View>
           </View>
 
+          {/* Payment Info */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Payment Details</Text>
+            <View style={styles.paymentRow}>
+              <Text style={styles.paymentLabel}>Total Received:</Text>
+              <Text style={styles.paymentValueTotal}>Rs. {testDetail.totalAmount || "0"}</Text>
+            </View>
+            <View style={styles.paymentRow}>
+              <Text style={styles.paymentLabel}>Lab Share:</Text>
+              <Text style={styles.paymentValue}>Rs. {testDetail.labAmount || "0"}</Text>
+            </View>
+            {testDetail.collectionType === "home_sampling" && (
+              <View style={styles.paymentRow}>
+                <Text style={styles.paymentLabel}>Home Sampler Share:</Text>
+                <Text style={styles.paymentValue}>Rs. {testDetail.samplerAmount || "500"}</Text>
+              </View>
+            )}
+          </View>
+
           {/* Notes */}
           {!!testDetail.notes && (
             <View style={styles.card}>
@@ -464,11 +513,11 @@ const TestDetailScreen = () => {
                       name: testDetail.assignedSamplerName || "Home Sampler",
                       avatar: "",
                       labId: testDetail.labId || "",
-                      labName: "Your Lab", // Not strictly needed for lab view, but keeping consistency
-                      selectedServices: JSON.stringify(testDetail.tests || []),
-                      // For the Lab, show ONLY the sampler amount
-                      totalAmount:
-                        (testDetail as any).samplerFee?.toString() || "300", // Fallback to 300 if sampler fee not explictly set
+                      labName: "Your Lab",
+                      selectedServices: JSON.stringify(
+                        testDetail.services || testDetail.tests?.map((t: string) => ({ name: t })) || [],
+                      ),
+                      totalAmount: (testDetail as any).samplerAmount?.toString() || "500",
                       patientAddress: collectionAddress,
                       viewMode: "lab",
                     },
@@ -838,6 +887,28 @@ const styles = StyleSheet.create({
   },
   trackerTitlePast: {
     color: "#4CAF50",
+  },
+  paymentRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+  },
+  paymentLabel: {
+    fontSize: 14,
+    fontFamily: Fonts.medium,
+    color: "#333",
+  },
+  paymentValue: {
+    fontSize: 14,
+    fontFamily: Fonts.semiBold,
+    color: "#555",
+  },
+  paymentValueTotal: {
+    fontSize: 16,
+    fontFamily: Fonts.bold,
+    color: colors.primary,
   },
   notesContainer: {
     flexDirection: "row",

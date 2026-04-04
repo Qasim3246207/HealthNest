@@ -70,7 +70,8 @@ const PremiumActionCard: React.FC<PremiumActionCardProps> = ({
           <View style={[styles.badge, { backgroundColor: color }]}>
             <Text style={styles.badgeText}>{badge}</Text>
           </View>
-        )}        {chevron && (
+        )}
+        {chevron && (
           <Ionicons name="chevron-forward" size={20} color={colors.gray} />
         )}
       </TouchableOpacity>
@@ -128,3 +129,4 @@ const styles = StyleSheet.create({
 });
 
 export default PremiumActionCard;
+

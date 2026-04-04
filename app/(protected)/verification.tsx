@@ -197,6 +197,7 @@ const VerificationScreen = () => {
       case "rejected":
         return "close-circle";
       case "pending":
+      case "under_review":
         return "time";
       default:
         return "help-circle";
@@ -257,14 +258,16 @@ const VerificationScreen = () => {
                   { color: getStatusColor(existingVerification.status) },
                 ]}
               >
-                {existingVerification.status.toUpperCase()}
+                {existingVerification.status === "pending" || existingVerification.status === "under_review"
+                  ? "UNDER REVIEW"
+                  : existingVerification.status.toUpperCase()}
               </Text>
               <Text style={styles.statusDescription}>
-                {existingVerification.status === "pending"
-                  ? "Your verification is being reviewed by our team."
+                {existingVerification.status === "pending" || existingVerification.status === "under_review"
+                  ? "Your verification documents are under review by our team. You will be notified once the review is complete. You cannot re-upload documents until the review is finished."
                   : existingVerification.status === "approved"
-                    ? "Your identity has been verified successfully!"
-                    : "Your verification was rejected."}
+                    ? "Your identity has been verified successfully! BNPL payment option is now enabled for you."
+                    : "Your verification was rejected. Please see the reason below and resubmit."}
               </Text>
 
               {existingVerification.status === "rejected" &&

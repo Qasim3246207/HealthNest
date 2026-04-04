@@ -1,5 +1,6 @@
 import { colors, Fonts } from "@/constant/theme";
 import { Appointment, AppointmentStatus } from "@/services/AppointmentService";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -171,6 +172,35 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             </Text>
           ) : null}
 
+          {/* ✅ LAB TEST DETAILS (only for lab-type appointments) */}
+          {isLabTest && (appointment as any).originalTestRequest && (
+            <View style={styles.labDetailsSection}>
+              {/* Lab Name */}
+              <View style={styles.labDetailRow}>
+                <Ionicons name="business-outline" size={14} color={colors.primary} />
+                <Text style={styles.labDetailText}>
+                  {(appointment as any).originalTestRequest?.labName || (appointment as any).labName || "Lab"}
+                </Text>
+              </View>
+              {/* Tests */}
+              <View style={styles.labDetailRow}>
+                <Ionicons name="flask-outline" size={14} color="#FF9800" />
+                <Text style={styles.labDetailText} numberOfLines={2}>
+                  {(appointment as any).originalTestRequest?.tests?.join(", ") || appointment.serviceType || "Test"}
+                </Text>
+              </View>
+              {/* Total Amount */}
+              {(appointment as any).originalTestRequest?.totalAmount && (
+                <View style={styles.labDetailRow}>
+                  <Ionicons name="cash-outline" size={14} color={colors.success} />
+                  <Text style={[styles.labDetailText, { fontFamily: Fonts.semiBold, color: colors.primary }]}>
+                    Rs. {parseInt((appointment as any).originalTestRequest.totalAmount).toLocaleString()}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
           <View style={styles.detailsSection}>
             <Text style={{ fontFamily: Fonts.medium, fontSize: 13 }}>
               {formatDate(appointment.appointmentDate)}
@@ -305,6 +335,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 8,
     alignItems: "center",
+  },
+  labDetailsSection: {
+    backgroundColor: "#F0FAF6",
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.primary + "20",
+  },
+  labDetailRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 8,
+    marginBottom: 4,
+  },
+  labDetailText: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: colors.black,
+    flex: 1,
   },
   payText: {
     color: "#fff",

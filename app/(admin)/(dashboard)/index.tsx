@@ -1,5 +1,6 @@
 import AdminStatCard from "@/component/admin/AdminStatCard";
 import LoadingScreen from "@/component/LoadingScreen";
+import NotificationIconWithBadge from "@/component/NotificationIconWithBadge";
 import PremiumActionCard from "@/component/PremiumActionCard";
 import SectionHeader from "@/component/SectionHeader";
 import { colors, Fonts, sizes } from "@/constant/theme";
@@ -134,13 +135,16 @@ const AdminDashboard = () => {
             <Text style={styles.welcomeText}>Admin Dashboard</Text>
             <Text style={styles.nameText}>{fullName}</Text>
           </View>
-          <View style={styles.avatarContainer}>
-            <LinearGradient
-              colors={['#1E293B', '#475569'] as const}
-              style={styles.avatarPlaceholder}
-            >
-              <Ionicons name="shield-checkmark" size={24} color={colors.white} />
-            </LinearGradient>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <NotificationIconWithBadge color={colors.white} />
+            <View style={styles.avatarContainer}>
+              <LinearGradient
+                colors={['#1E293B', '#475569'] as const}
+                style={styles.avatarPlaceholder}
+              >
+                <Ionicons name="shield-checkmark" size={24} color={colors.white} />
+              </LinearGradient>
+            </View>
           </View>
         </Animatable.View>
 

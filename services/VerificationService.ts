@@ -165,9 +165,8 @@ class VerificationService {
         await this.runAutomaticVerification(docRef.id, documents);
       }
 
-      // Notify admin
-      await NotificationService.createNotification(
-        "admin",
+      // Notify all admins about new verification request
+      await NotificationService.notifyAllAdmins(
         "status",
         "New Verification Request",
         `${userName} has submitted identity verification documents.`,
@@ -477,3 +476,4 @@ class VerificationService {
 export type UserVerification = VerificationRequest;
 
 export default new VerificationService();
+
