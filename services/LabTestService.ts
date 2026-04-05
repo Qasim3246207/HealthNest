@@ -138,7 +138,10 @@ class LabTestService {
   ): Promise<void> {
     let adminId = "system_admin";
     try {
-      const qAdmin = query(collection(db, "users"), where("role", "==", "admin"));
+      const qAdmin = query(
+        collection(db, "users"),
+        where("role", "==", "admin"),
+      );
       const adminDocs = await getDocs(qAdmin);
       if (!adminDocs.empty) {
         adminId = adminDocs.docs[0].id;
@@ -157,22 +160,25 @@ class LabTestService {
       if (status === "completed") {
         updateData.completedAt = Timestamp.now();
         // Unlock Escrow payment for Lab Tests
-        const qEscrow = query(collection(db, "escrow_transactions"), where("appointment_id", "==", requestId));
+        const qEscrow = query(
+          collection(db, "escrow_transactions"),
+          where("appointment_id", "==", requestId),
+        );
         const escrowDocs = await getDocs(qEscrow);
         if (!escrowDocs.empty) {
-           const escrowId = escrowDocs.docs[0].id;
-           await updateDoc(doc(db, "escrow_transactions", escrowId), {
-             status: "pending_release"
-           });
-           
-           // Notify Admin
-           await NotificationService.createNotification(
-             adminId,
-             "status",
-             "Payment Ready to Release",
-             `Lab test ${request.testType} has been marked completed by ${request.labName}. You can now release payment.`,
-             { kind: "payment_ready", transactionId: escrowId }
-           );
+          const escrowId = escrowDocs.docs[0].id;
+          await updateDoc(doc(db, "escrow_transactions", escrowId), {
+            status: "pending_release",
+          });
+
+          // Notify Admin
+          await NotificationService.createNotification(
+            adminId,
+            "status",
+            "Payment Ready to Release",
+            `Lab test ${request.testType} has been marked completed by ${request.labName}. You can now release payment.`,
+            { kind: "payment_ready", transactionId: escrowId },
+          );
         }
       }
 

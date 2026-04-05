@@ -315,7 +315,7 @@ const AppointmentScreen = () => {
                 }
 
                 if (
-                  appointment.providerType === "nurse" &&
+                  (appointment.providerType === "nurse" || !appointment.providerType) &&
                   appointment.nurseId
                 ) {
                   router.push({
@@ -330,7 +330,7 @@ const AppointmentScreen = () => {
                 }
 
                 const deliveryId = (appointment as any).deliveryId;
-                if (appointment.providerType === "delivery" && deliveryId) {
+                if ((appointment.providerType === "delivery" || !appointment.providerType) && deliveryId) {
                   router.push({
                     pathname: "/(protected)/delivery-chat-detail",
                     params: {

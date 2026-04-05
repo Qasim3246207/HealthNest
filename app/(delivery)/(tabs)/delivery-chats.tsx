@@ -1,19 +1,18 @@
-import ChatListComponent from '@/component/ChatListComponent';
-import LoadingScreen from '@/component/LoadingScreen';
-import { colors, Fonts } from '@/constant/theme';
-import { useAuthContext } from '@/hooks/useFirebaseAuth';
-import ChatService, { Conversation } from '@/services/ChatService';
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import ChatListComponent from "@/component/ChatListComponent";
+import LoadingScreen from "@/component/LoadingScreen";
+import { colors, Fonts } from "@/constant/theme";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import ChatService, { Conversation } from "@/services/ChatService";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 interface CustomerChat {
   id: string;
@@ -23,7 +22,7 @@ interface CustomerChat {
   time: string;
   unread?: number;
   online?: boolean;
-  type: 'person' | 'ai';
+  type: "person" | "ai";
 }
 
 const DeliveryChats = () => {
@@ -37,7 +36,7 @@ const DeliveryChats = () => {
     if (!user?.uid) return;
 
     setLoading(true);
-    
+
     // Listen to all conversations for this delivery person
     // Pass isDeliveryPerson=true to filter by deliveryPersonId
     const unsubscribe = ChatService.listenToConversations(
@@ -46,7 +45,7 @@ const DeliveryChats = () => {
         setConversations(convs);
         setLoading(false);
       },
-      true // isDeliveryPerson parameter
+      true, // isDeliveryPerson parameter
     );
 
     return () => {
@@ -58,7 +57,10 @@ const DeliveryChats = () => {
 
   // Calculate total unread count
   useEffect(() => {
-    const total = conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+    const total = conversations.reduce(
+      (sum, conv) => sum + (conv.unreadCount || 0),
+      0,
+    );
     setTotalUnread(total);
   }, [conversations]);
 
@@ -71,35 +73,37 @@ const DeliveryChats = () => {
     id: conv.patientId,
     name: conv.patientName,
     avatar: conv.patientAvatar,
-    lastMessage: conv.lastMessage || 'No messages yet',
-    time: conv.lastMessageTime 
+    lastMessage: conv.lastMessage || "No messages yet",
+    time: conv.lastMessageTime
       ? new Date(conv.lastMessageTime.toDate()).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
+          hour: "2-digit",
+          minute: "2-digit",
         })
-      : 'Just now',
+      : "Just now",
     unread: conv.unreadCount || 0,
     online: true,
-    type: 'person' as const,
+    type: "person" as const,
   }));
 
   const handleChatPress = (customer: CustomerChat) => {
     router.push({
-      pathname: '/(delivery)/delivery-chat-detail',
+      pathname: "/(delivery)/delivery-chat-detail",
       params: {
         customerId: customer.id,
         customerName: customer.name,
-        customerAvatar: customer.avatar || '',
+        customerAvatar: customer.avatar || "",
       },
     });
   };
 
   if (loading) {
-    return <LoadingScreen icon="chatbubbles" message="Loading conversations..." />;
+    return (
+      <LoadingScreen icon="chatbubbles" message="Loading conversations..." />
+    );
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.container}>
+    <SafeAreaView edges={["bottom"]} style={styles.container}>
       {/* Header with unread badge */}
       <View style={styles.headerContainer}>
         <Text style={styles.headerTitle}>Messages</Text>
@@ -110,20 +114,22 @@ const DeliveryChats = () => {
         )}
       </View>
 
-      <ScrollView
-        scrollEnabled={conversations.length > 0}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
+      <View style={{ flex: 1 }}>
         <View style={styles.listCard}>
           {conversations.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No conversations yet</Text>
-              <Text style={styles.emptySubText}>
-                Messages from patients will appear here
-              </Text>
-            </View>
+            <ScrollView
+              contentContainerStyle={{ flexGrow: 1 }}
+              refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              }
+            >
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyText}>No conversations yet</Text>
+                <Text style={styles.emptySubText}>
+                  Messages from patients will appear here
+                </Text>
+              </View>
+            </ScrollView>
           ) : (
             <ChatListComponent
               users={customers}
@@ -133,7 +139,7 @@ const DeliveryChats = () => {
             />
           )}
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 };
@@ -146,9 +152,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   headerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.white,
@@ -164,8 +170,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     minWidth: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerBadgeText: {
     fontSize: 12,
@@ -180,7 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingVertical: 12,
     paddingHorizontal: 4,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -188,8 +194,8 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   loadingText: {
     marginTop: 12,
@@ -199,7 +205,7 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     paddingVertical: 60,
-    alignItems: 'center',
+    alignItems: "center",
   },
   emptyText: {
     fontSize: 16,

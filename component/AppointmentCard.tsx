@@ -243,8 +243,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 disableChat={
                   isLabTest
                     ? !hasAssignedSampler ||
-                      ["pending"].includes(appointment.status as string)
-                    : ["pending"].includes(appointment.status as string)
+                      ["pending", "rejected", "cancelled"].includes(appointment.status as string)
+                    : ["pending", "rejected", "cancelled"].includes(appointment.status as string)
                 }
               />
             </View>
