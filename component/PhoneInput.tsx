@@ -2,12 +2,12 @@ import { colors, Fonts } from "@/constant/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    ViewStyle,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  ViewStyle,
 } from "react-native";
 import { CountryPicker } from "react-native-country-codes-picker";
 
@@ -71,10 +71,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
 
         {/* Phone Number Input */}
         <View
-          style={[
-            styles.inputContainer,
-            { borderColor: getBorderColor() },
-          ]}
+          style={[styles.inputContainer, { borderColor: getBorderColor() }]}
         >
           <Ionicons name="call-outline" size={20} color={colors.gray} />
           <TextInput

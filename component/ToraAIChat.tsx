@@ -1,13 +1,13 @@
 import { auth, db } from "@/config/firebase";
 import { colors, Fonts } from "@/constant/theme";
 import {
-    analyzeImageHF,
-    analyzeLabReportHF,
-    generateHFResponse,
-    recommendDoctorHF,
-    transcribeAudioHF,
-    translateToUrduHF,
-    validateApiKey,
+  analyzeImageHF,
+  analyzeLabReportHF,
+  generateHFResponse,
+  recommendDoctorHF,
+  transcribeAudioHF,
+  translateToUrduHF,
+  validateApiKey,
 } from "@/services/HuggingFaceService";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -18,30 +18,31 @@ import { LinearGradient } from "expo-linear-gradient";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    LogBox,
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  LogBox,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import * as Animatable from "react-native-animatable";
 import {
-    Bubble,
-    Day,
-    GiftedChat,
-    IMessage,
-    InputToolbar,
-    Send,
-    Time,
+  Bubble,
+  Day,
+  GiftedChat,
+  IMessage,
+  InputToolbar,
+  Send,
+  Time,
 } from "react-native-gifted-chat";
 import {
-    SafeAreaView,
-    useSafeAreaInsets,
+  SafeAreaView,
+  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
 // Voice imports
@@ -929,7 +930,7 @@ const ToraAIChat: React.FC<ToraAIChatProps> = ({
       cancelRequest.current = false;
       setIsTyping(true);
 
-      const userMessage = newMessages[0].text;// Construct System Context with Urdu support
+      const userMessage = newMessages[0].text; // Construct System Context with Urdu support
       let systemContext =
         language === "urdu"
           ? `آپ ٹورا ہیں، ہیلتھ نیسٹ کا AI اسسٹنٹ۔
@@ -1107,8 +1108,6 @@ User: ${userName}`;
       <View style={styles.sendRow}>
         {mode !== "real" && (
           <>
-            
-
             {/* Voice Recording Button */}
             <TouchableOpacity
               onPress={handleVoicePress}
@@ -1239,30 +1238,36 @@ User: ${userName}`;
     return null;
   };
 
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Animatable.View animation="fadeIn" delay={300}>
-        <LinearGradient
-          colors={[colors.lightGreen, colors.lightGreen]}
-          style={styles.emptyIconContainer}
-        >
-          <Ionicons
-            name="chatbubbles-outline"
-            size={48}
-            color={colors.primary}
-          />
-        </LinearGradient>
-        <Text style={styles.emptyTitle}>
-          {language === "urdu" ? "بات چیت شروع کریں" : "Start a Conversation"}
-        </Text>
-        <Text style={styles.emptySubtitle}>
-          {language === "urdu"
-            ? "📄 لیب رپورٹ اپ لوڈ کریں یا سوال پوچھیں"
-            : "📄 Upload lab reports or ask health questions"}
-        </Text>
-      </Animatable.View>
-    </View>
-  );
+  const renderEmpty = () => {
+    if (displayMessages.length > 0) return null;
+
+    return (
+      <View style={styles.emptyContainer}>
+        <Animatable.View animation="fadeIn" delay={300}>
+          <LinearGradient
+            colors={[colors.lightGreen, colors.lightGreen]}
+            style={styles.emptyIconContainer}
+          >
+            <Ionicons
+              name="chatbubbles-outline"
+              size={48}
+              color={colors.primary}
+            />
+          </LinearGradient>
+
+          <Text style={styles.emptyTitle}>
+            {language === "urdu" ? "بات چیت شروع کریں" : "Start a Conversation"}
+          </Text>
+
+          <Text style={styles.emptySubtitle}>
+            {language === "urdu"
+              ? "ہمارے ساتھ بات چیت کریں"
+              : "Start messaging here..."}
+          </Text>
+        </Animatable.View>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -1292,6 +1297,7 @@ User: ${userName}`;
           isTyping={mode === "real" ? false : isTyping}
           messagesContainerStyle={styles.messagesContainer}
           minInputToolbarHeight={65 + Math.max(insets.bottom, 0)}
+          isInverted={true}
           listProps={{
             keyboardShouldPersistTaps: "handled",
             showsVerticalScrollIndicator: false,
@@ -1299,8 +1305,7 @@ User: ${userName}`;
           textInputProps={{
             style: styles.textInput,
             placeholderTextColor: colors.gray,
-            multiline: false,
-            numberOfLines: 1,
+            multiline: true,
             placeholder:
               language === "urdu" ? "سوال پوچھیں ." : "Ask a question ",
           }}
@@ -1459,23 +1464,18 @@ const styles = StyleSheet.create({
     borderColor: "#E8ECF0",
     paddingHorizontal: 6,
     flexDirection: "row",
-    alignItems: "center", // This centers the text input vertically
+    alignItems: "flex-end", // This centers the text input vertically
     minHeight: 50,
   },
   textInput: {
     color: colors.text,
     fontFamily: Fonts.regular,
-    fontSize: 14,
-    // lineHeight: 10,
-    // minHeight: 20,
-    // paddingTop: Platform.OS === "ios" ? 10 : 8,
-    // paddingBottom: Platform.OS === "ios" ? 10 : 8,
+    fontSize: 15,
     paddingHorizontal: 10,
-    textAlignVertical: "center",
+    paddingTop: Platform.OS === "ios" ? 14 : 10,
+    paddingBottom: Platform.OS === "ios" ? 14 : 10,
     backgroundColor: "transparent",
-    // multiline: false,
-    // numberOfLines: 1,
-    // flex: 1,
+    minHeight: 50,
   },
 
   attachButton: {
@@ -1486,11 +1486,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.lightGreen,
     marginLeft: 4,
+    marginBottom: 4,
   },
   sendRow: {
     flexDirection: "row",
     alignItems: "center",
     marginRight: 4,
+    marginBottom: 4,
     flexShrink: 0,
   },
   sendContainer: {
@@ -1589,7 +1591,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 40,
-    transform: [{ scaleY: -1 }],
+    paddingBottom: 200,
   },
   emptyIconContainer: {
     width: 100,

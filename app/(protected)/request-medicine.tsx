@@ -25,7 +25,6 @@ import React, {
     useState,
 } from "react";
 import {
-    ActivityIndicator,
     Animated,
     FlatList,
     RefreshControl,
@@ -33,7 +32,7 @@ import {
     StyleSheet,
     Text,
     TouchableOpacity,
-    View,
+    View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -112,11 +111,15 @@ const RequestMedicine = () => {
   const fetchDeliveryPersons = useCallback(async () => {
     try {
       const users = await getAllUsers("delivery");
-      
+
       // Additional filter for subtype
       const subtypeFilteredUsers = users.filter((u: any) => {
         if (isHomeSampling) return u.deliveryBoyType === "home_sampling";
-        return u.deliveryBoyType === "medicine_delivery" || u.deliveryBoyType === "delivery" || !u.deliveryBoyType;
+        return (
+          u.deliveryBoyType === "medicine_delivery" ||
+          u.deliveryBoyType === "delivery" ||
+          !u.deliveryBoyType
+        );
       });
 
       const deliveryData: DeliveryPerson[] = await Promise.all(
@@ -151,7 +154,7 @@ const RequestMedicine = () => {
               name: fullName,
               avatar:
                 normalizeImageUrl(info.profileImage) ||
-                "https://via.placeholder.com/100",
+                `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=random`,
               rating,
               totalDeliveries,
               isAvailable,
@@ -236,7 +239,9 @@ const RequestMedicine = () => {
     }
 
     router.push({
-      pathname: isHomeSampling ? "/(protected)/sample-collector-profile" : "/(protected)/delivery-profile",
+      pathname: isHomeSampling
+        ? "/(protected)/sample-collector-profile"
+        : "/(protected)/delivery-profile",
       params: navParams,
     });
   };
@@ -273,19 +278,27 @@ const RequestMedicine = () => {
       navParams.totalAmount = params.totalAmount;
     }
 
-      router.push({
-        pathname: isHomeSampling ? "/(protected)/sample-collector-profile" : "/(protected)/delivery-profile",
-        params: navParams,
-      });
-    };
+    router.push({
+      pathname: isHomeSampling
+        ? "/(protected)/sample-collector-profile"
+        : "/(protected)/delivery-profile",
+      params: navParams,
+    });
+  };
 
-    if (loading) {
-      return (
-        <LoadingScreen message={isHomeSampling ? "Loading sample collectors..." : "Loading delivery persons..."} />
-      );
-    }
-
+  if (loading) {
     return (
+      <LoadingScreen
+        message={
+          isHomeSampling
+            ? "Loading sample collectors..."
+            : "Loading delivery persons..."
+        }
+      />
+    );
+  }
+
+  return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
