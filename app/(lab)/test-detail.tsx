@@ -5,6 +5,7 @@ import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import NotificationService from "@/services/NotificationService";
+import ChatService from "@/services/ChatService";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -70,12 +71,16 @@ const TestDetailScreen = () => {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  const statusFlow = ["pending", "processing", "completed"];
+  const statusFlow = testDetail?.collectionType === "home_sampling" 
+    ? ["pending", "sample_collected", "processing", "completed"] 
+    : ["pending", "processing", "completed"];
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case "pending":
         return colors.primary;
+      case "sample_collected":
+        return "#00BCD4";
       case "processing":
         return "#FF9800";
       case "completed":
@@ -89,6 +94,8 @@ const TestDetailScreen = () => {
     switch (status) {
       case "pending":
         return "time-outline";
+      case "sample_collected":
+        return "water-outline";
       case "processing":
         return "flask-outline";
       case "completed":
@@ -424,16 +431,22 @@ const TestDetailScreen = () => {
             <Text style={styles.sectionTitle}>Payment Details</Text>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Total Received:</Text>
-              <Text style={styles.paymentValueTotal}>Rs. {testDetail.totalAmount || "0"}</Text>
+              <Text style={styles.paymentValueTotal}>
+                Rs. {testDetail.totalAmount || "0"}
+              </Text>
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Lab Share:</Text>
-              <Text style={styles.paymentValue}>Rs. {testDetail.labAmount || "0"}</Text>
+              <Text style={styles.paymentValue}>
+                Rs. {testDetail.labAmount || "0"}
+              </Text>
             </View>
             {testDetail.collectionType === "home_sampling" && (
               <View style={styles.paymentRow}>
                 <Text style={styles.paymentLabel}>Home Sampler Share:</Text>
-                <Text style={styles.paymentValue}>Rs. {testDetail.samplerAmount || "500"}</Text>
+                <Text style={styles.paymentValue}>
+                  Rs. {testDetail.samplerAmount || "500"}
+                </Text>
               </View>
             )}
           </View>
@@ -514,9 +527,12 @@ const TestDetailScreen = () => {
                       labId: testDetail.labId || "",
                       labName: "Your Lab",
                       selectedServices: JSON.stringify(
-                        testDetail.services || testDetail.tests?.map((t: string) => ({ name: t })) || [],
+                        testDetail.services ||
+                          testDetail.tests?.map((t: string) => ({ name: t })) ||
+                          [],
                       ),
-                      totalAmount: (testDetail as any).samplerAmount?.toString() || "500",
+                      totalAmount:
+                        (testDetail as any).samplerAmount?.toString() || "500",
                       patientAddress: collectionAddress,
                       viewMode: "lab",
                     },
@@ -527,19 +543,19 @@ const TestDetailScreen = () => {
             </View>
           )}
 
-        {testDetail.status === "pending" && (
-          <AppButton
-            title="Start Processing"
-            onPress={() => handleStatusChange("processing")}
-          />
-        )}
+          {(testDetail.status === "pending" || testDetail.status === "confirmed" || testDetail.status === "sample_collected") && (
+            <AppButton
+              title="Start Processing"
+              onPress={() => handleStatusChange("processing")}
+            />
+          )}
 
-        {testDetail.status === "processing" && (
-          <AppButton
-            title="Mark as Completed"
-            onPress={() => setShowConfirmModal(true)}
-          />
-        )}
+          {testDetail.status === "processing" && (
+            <AppButton
+              title="Mark as Completed"
+              onPress={() => setShowConfirmModal(true)}
+            />
+          )}
       </View>
 
       <ConfirmationModal

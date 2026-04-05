@@ -1,11 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
-import { Tabs } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { colors, sizes } from "@/constant/theme";
 import CustomTabBar from "@/component/CustomTabBar";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
-import LabTestService, { LabTestRequest } from "@/services/LabTestService";
+import LabTestService from "@/services/LabTestService";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import React, { useEffect, useState } from "react";
 
 export default function LabTabsLayout() {
   const { user } = useAuthContext();
@@ -13,20 +11,49 @@ export default function LabTabsLayout() {
 
   useEffect(() => {
     if (!user) return;
-    const unsubscribe = LabTestService.listenToLabTestRequests(user.uid, (data) => {
-      const pCount = data.filter(d => d.status === "pending").length;
-      setPendingCount(pCount);
-    });
+    const unsubscribe = LabTestService.listenToLabTestRequests(
+      user.uid,
+      (data) => {
+        const pCount = data.filter((d) => d.status === "pending").length;
+        setPendingCount(pCount);
+      },
+    );
     return () => unsubscribe();
   }, [user]);
 
   // Tab configuration for custom tab bar
   const tabs = [
-    { name: "index", label: "Home", icon: "home-outline" as const, iconFilled: "home" as const },
-    { name: "test-requests", label: "Requests", icon: "flask-outline" as const, iconFilled: "flask" as const, badge: pendingCount > 0 ? pendingCount : undefined },
-    { name: "lab-chats", label: "Chats", icon: "chatbubble-ellipses-outline" as const, iconFilled: "chatbubble-ellipses" as const },
-    { name: "reports", label: "Reports", icon: "document-text-outline" as const, iconFilled: "document-text" as const },
-    { name: "profile", label: "Profile", icon: "person-outline" as const, iconFilled: "person" as const },
+    {
+      name: "index",
+      label: "Home",
+      icon: "home-outline" as const,
+      iconFilled: "home" as const,
+    },
+    {
+      name: "test-requests",
+      label: "Requests",
+      icon: "flask-outline" as const,
+      iconFilled: "flask" as const,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+    },
+    {
+      name: "lab-chats",
+      label: "Chats",
+      icon: "chatbubble-ellipses-outline" as const,
+      iconFilled: "chatbubble-ellipses" as const,
+    },
+    {
+      name: "reports",
+      label: "Reports",
+      icon: "document-text-outline" as const,
+      iconFilled: "document-text" as const,
+    },
+    {
+      name: "profile",
+      label: "Profile",
+      icon: "person-outline" as const,
+      iconFilled: "person" as const,
+    },
   ];
 
   return (

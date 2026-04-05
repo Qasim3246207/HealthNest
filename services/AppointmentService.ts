@@ -470,11 +470,12 @@ class AppointmentService {
             ? "labId"
             : "nurseId";
       const collectionName =
-          providerType === "delivery"
-            ? "delivery_appointments"
-            : providerType === "lab"
-              ? "lab_appointments"
-              : "nurse_appointments";      const q = query(
+        providerType === "delivery"
+          ? "delivery_appointments"
+          : providerType === "lab"
+            ? "lab_appointments"
+            : "nurse_appointments";
+      const q = query(
         collection(db, collectionName),
         where("userId", "==", userId),
         where(providerField, "==", providerId),

@@ -1,18 +1,17 @@
 import { db, storage } from "@/config/firebase";
-import * as FileSystem from "expo-file-system/legacy";
 import {
-  addDoc,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  Timestamp,
-  updateDoc,
-  where,
+    addDoc,
+    collection,
+    doc,
+    getDoc,
+    getDocs,
+    onSnapshot,
+    query,
+    Timestamp,
+    updateDoc,
+    where,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import NotificationService from "./NotificationService";
 
 // Verification Types
@@ -488,4 +487,3 @@ class VerificationService {
 export type UserVerification = VerificationRequest;
 
 export default new VerificationService();
-

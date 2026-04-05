@@ -16,12 +16,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -345,7 +345,8 @@ const AppointmentScreen = () => {
               onViewSampler={() => {
                 const testReq = (appointment as any).originalTestRequest || {};
                 const samplerId = testReq.assignedSamplerId;
-                const samplerName = testReq.assignedSamplerName || "Home Sampler";
+                const samplerName =
+                  testReq.assignedSamplerName || "Home Sampler";
                 if (!samplerId) return;
 
                 const collectionAddress = testReq.address || "";
@@ -359,7 +360,9 @@ const AppointmentScreen = () => {
                     labId: testReq.labId || "",
                     labName: testReq.labName || "",
                     selectedServices: JSON.stringify(
-                      testReq.services || testReq.tests?.map((t: string) => ({ name: t })) || [],
+                      testReq.services ||
+                        testReq.tests?.map((t: string) => ({ name: t })) ||
+                        [],
                     ),
                     totalAmount: testReq.totalAmount?.toString() || "0",
                     patientAddress: collectionAddress,

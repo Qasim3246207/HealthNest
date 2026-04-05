@@ -165,62 +165,68 @@ const LabBookingForm = () => {
       preferredTime: "",
       notes: "",
     },
-      validationSchema:
-        selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
-      onSubmit: async () => {
-        // Submit directly without payment modal
-        if (user && labId) {
-          try {
-            const tests = services.map((s: any) => s.name || s.title || "Test");
+    validationSchema:
+      selectedTestType === "Home" ? homeSamplingSchema : bookingSchema,
+    onSubmit: async () => {
+      // Submit directly without payment modal
+      if (user && labId) {
+        try {
+          const tests = services.map((s: any) => s.name || s.title || "Test");
 
-              const testRequestId = await LabTestService.createTestRequest({
-                userId: user.uid,
-                userName: formik.values.fullName,
-                userPhone: formik.values.phone,
-                labId: labId as string,
-                labName: labName as string,
-                testType: tests.length > 1 ? "Multiple" : "Single",
-                tests: tests,
-                sampleType: "Blood/Urine", // default or derived
-                collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
-                scheduledDate: formik.values.preferredDate,
-                scheduledTime: formik.values.preferredTime,
-                priority: "normal",
-                address: formik.values.address,
-                notes: formik.values.notes,
-                doctorName: formik.values.referringDoctor,
-                services: services.map((s: any) => ({
-                  name: s.name || s.title || "Test",
-                  price: s.price || "0"
-                })),
-                totalAmount: totalAmount.toString(),
-                labAmount: (totalAmount - (selectedTestType === "Home" ? 500 : 0)).toString(),
-                samplerAmount: selectedTestType === "Home" ? "500" : "0"
-              });            // Ensure notification is sent to lab
-            await NotificationService.createNotification(
-              labId as string,
-              "appointment",
-              "New Lab Test Booking",
-              `You have a new lab test booking from ${formik.values.fullName}.`,
-              { collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit" }
-            );
+          const testRequestId = await LabTestService.createTestRequest({
+            userId: user.uid,
+            userName: formik.values.fullName,
+            userPhone: formik.values.phone,
+            labId: labId as string,
+            labName: labName as string,
+            testType: tests.length > 1 ? "Multiple" : "Single",
+            tests: tests,
+            sampleType: "Blood/Urine", // default or derived
+            collectionType:
+              selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+            scheduledDate: formik.values.preferredDate,
+            scheduledTime: formik.values.preferredTime,
+            priority: "normal",
+            address: formik.values.address,
+            notes: formik.values.notes,
+            doctorName: formik.values.referringDoctor,
+            services: services.map((s: any) => ({
+              name: s.name || s.title || "Test",
+              price: s.price || "0",
+            })),
+            totalAmount: totalAmount.toString(),
+            labAmount: (
+              totalAmount - (selectedTestType === "Home" ? 500 : 0)
+            ).toString(),
+            samplerAmount: selectedTestType === "Home" ? "500" : "0",
+          }); // Ensure notification is sent to lab
+          await NotificationService.createNotification(
+            labId as string,
+            "appointment",
+            "New Lab Test Booking",
+            `You have a new lab test booking from ${formik.values.fullName}.`,
+            {
+              collectionType:
+                selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+            },
+          );
 
-            router.push({
-              pathname: "/(protected)/payment-checkout",
-              params: {
-                entityId: testRequestId,
-                entityType: "lab_test",
-                amount: totalAmount.toString(),
-                permitCash: selectedTestType === "Home" ? "true" : "false"
-              }
-            });
-          } catch (error) {
-            console.error("Booking error:", error);
-            alert("Failed to confirm booking. Please try again.");
-          }
+          router.push({
+            pathname: "/(protected)/payment-checkout",
+            params: {
+              entityId: testRequestId,
+              entityType: "lab_test",
+              amount: totalAmount.toString(),
+              permitCash: selectedTestType === "Home" ? "true" : "false",
+            },
+          });
+        } catch (error) {
+          console.error("Booking error:", error);
+          alert("Failed to confirm booking. Please try again.");
         }
-      },
-    });  // Get current location for home sampling
+      }
+    },
+  }); // Get current location for home sampling
   const handleGetCurrentLocation = async () => {
     try {
       setIsLocationLoading(true);
@@ -319,37 +325,43 @@ const LabBookingForm = () => {
     if (user && labId) {
       try {
         const tests = services.map((s: any) => s.name || s.title || "Test");
-        
-          await LabTestService.createTestRequest({
-            userId: user.uid,
-            userName: formik.values.fullName,
-            userPhone: formik.values.phone,
-            labId: labId as string,
-            labName: labName as string,
-            testType: tests.length > 1 ? "Multiple" : "Single",
-            tests: tests,
-            sampleType: "Blood/Urine", // default or derived
-            collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit",
-            scheduledDate: formik.values.preferredDate,
-            scheduledTime: formik.values.preferredTime,
-            priority: "normal",
-            address: formik.values.address,
-            notes: formik.values.notes,
-            doctorName: formik.values.referringDoctor,
-            services: services.map((s: any) => ({
-              name: s.name || s.title || "Test",
-              price: s.price || "0"
-            })),
-            totalAmount: totalAmount.toString(),
-            labAmount: (totalAmount - (selectedTestType === "Home" ? 500 : 0)).toString(),
-            samplerAmount: selectedTestType === "Home" ? "500" : "0"
-          });        // Ensure notification is sent to lab
+
+        await LabTestService.createTestRequest({
+          userId: user.uid,
+          userName: formik.values.fullName,
+          userPhone: formik.values.phone,
+          labId: labId as string,
+          labName: labName as string,
+          testType: tests.length > 1 ? "Multiple" : "Single",
+          tests: tests,
+          sampleType: "Blood/Urine", // default or derived
+          collectionType:
+            selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+          scheduledDate: formik.values.preferredDate,
+          scheduledTime: formik.values.preferredTime,
+          priority: "normal",
+          address: formik.values.address,
+          notes: formik.values.notes,
+          doctorName: formik.values.referringDoctor,
+          services: services.map((s: any) => ({
+            name: s.name || s.title || "Test",
+            price: s.price || "0",
+          })),
+          totalAmount: totalAmount.toString(),
+          labAmount: (
+            totalAmount - (selectedTestType === "Home" ? 500 : 0)
+          ).toString(),
+          samplerAmount: selectedTestType === "Home" ? "500" : "0",
+        }); // Ensure notification is sent to lab
         await NotificationService.createNotification(
           labId as string,
           "appointment",
           "New Lab Test Booking",
           `You have a new lab test booking from ${formik.values.fullName}.`,
-          { collectionType: selectedTestType === "Home" ? "home_sampling" : "lab_visit" }
+          {
+            collectionType:
+              selectedTestType === "Home" ? "home_sampling" : "lab_visit",
+          },
         );
       } catch (error) {
         console.error("Error creating test request:", error);
@@ -460,14 +472,16 @@ const LabBookingForm = () => {
                     onPress={() => setSelectedTestType("Home")}
                     style={[
                       styles.testTypeButton,
-                      selectedTestType === "Home" && styles.testTypeButtonActive,
+                      selectedTestType === "Home" &&
+                        styles.testTypeButtonActive,
                     ]}
                   >
                     <Text style={styles.testTypeIcon}>🏠</Text>
                     <Text
                       style={[
                         styles.testTypeText,
-                        selectedTestType === "Home" && styles.testTypeTextActive,
+                        selectedTestType === "Home" &&
+                          styles.testTypeTextActive,
                       ]}
                     >
                       Home Collection
@@ -666,16 +680,16 @@ const LabBookingForm = () => {
               </Text>
             </View>
           </ScrollView>
-
-            {/* Bottom Button */}
-            <View style={styles.bottomContainer}>
-              <AppButton
-                title="Confirm Booking"
-                onPress={formik.handleSubmit}
-                disabled={!isFormValid() || formik.isSubmitting}
-                loading={formik.isSubmitting}
-              />
-            </View>          <DateTimePickerModal
+          {/* Bottom Button */}
+          <View style={styles.bottomContainer}>
+            <AppButton
+              title="Confirm Booking"
+              onPress={formik.handleSubmit}
+              disabled={!isFormValid() || formik.isSubmitting}
+              loading={formik.isSubmitting}
+            />
+          </View>{" "}
+          <DateTimePickerModal
             isVisible={isDatePickerVisible}
             mode="date"
             onConfirm={(date) => handleDateConfirm(date, formik.setFieldValue)}
@@ -683,7 +697,6 @@ const LabBookingForm = () => {
             minimumDate={new Date()}
             date={selectedDate || new Date()}
           />
-
           <DateTimePickerModal
             isVisible={isTimePickerVisible}
             mode="time"
@@ -691,7 +704,6 @@ const LabBookingForm = () => {
             onCancel={() => setTimePickerVisible(false)}
             date={selectedTime || new Date()}
           />
-
           {/* Success Confirmation Modal */}
           <ConfirmationModal
             visible={showSuccessModal}
