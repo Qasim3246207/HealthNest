@@ -115,6 +115,7 @@ const TestRequests = () => {
     { label: "Sample Collected", icon: "flask" },
     { label: "Processing", icon: "hourglass" },
     { label: "Report Ready", icon: "document-text" },
+    { label: "Completed", icon: "checkmark-done" },
   ];
 
   if (loading) {
