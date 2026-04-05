@@ -240,6 +240,7 @@ class PaymentService {
                   receiverId: labData.labId,
                   providerName: labData.labName || "Lab Provider",
                   customDescription: `Escrow payment for pure lab test ${entityId}`,
+                  initialStatus: "locked", // Wait until lab marks it completed
                 });
               }
 

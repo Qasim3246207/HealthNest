@@ -688,7 +688,7 @@ const LabBookingForm = () => {
               disabled={!isFormValid() || formik.isSubmitting}
               loading={formik.isSubmitting}
             />
-          </View>{" "}
+          </View>
           <DateTimePickerModal
             isVisible={isDatePickerVisible}
             mode="date"

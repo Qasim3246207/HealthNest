@@ -8,15 +8,15 @@ import StripeService, { EscrowTransaction } from "@/services/StripeService";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Animated,
-  FlatList,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Animated,
+    FlatList,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 
 export default function AdminPaymentsScreen() {
@@ -102,12 +102,16 @@ export default function AdminPaymentsScreen() {
       ? "#FFF9C4"
       : item.status === "completed"
         ? "#C8E6C9"
-        : "#FFCDD2";
+        : item.status === "locked"
+          ? "#E0E0E0"
+          : "#FFCDD2";
     const textStatus = isPendingRelease
       ? "#FBC02D"
       : item.status === "completed"
         ? "#388E3C"
-        : "#D32F2F";
+        : item.status === "locked"
+          ? "#757575"
+          : "#D32F2F";
     const payoutAmount = item.amount - (item.amount * item.commission) / 100;
 
     return (

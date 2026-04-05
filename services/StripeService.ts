@@ -1,7 +1,14 @@
 import { auth, db } from "@/config/firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { collection, addDoc, getDocs, query, where, limit, serverTimestamp } from "firebase/firestore";
 import * as Linking from "expo-linking";
+import {
+    addDoc,
+    collection,
+    getDocs,
+    limit,
+    query,
+    serverTimestamp,
+    where,
+} from "firebase/firestore";
 
 export interface EscrowTransaction {
   id: string;
@@ -10,7 +17,7 @@ export interface EscrowTransaction {
   commission_amount?: number;
   release_amount: number;
   currency: string;
-  status: "pending_release" | "completed" | "refunded";
+  status: "pending_release" | "completed" | "refunded" | "locked";
   sender_id: string;
   receiver_id: string | null;
   providerName?: string;
@@ -34,27 +41,37 @@ class StripeService {
       const formBody = new URLSearchParams();
       formBody.append("payment_method_types[0]", "card");
       formBody.append("line_items[0][price_data][currency]", "pkr");
-      formBody.append("line_items[0][price_data][product_data][name]", "HealthNest Service");
-      formBody.append("line_items[0][price_data][unit_amount]", amount.toString());
+      formBody.append(
+        "line_items[0][price_data][product_data][name]",
+        "HealthNest Service",
+      );
+      formBody.append(
+        "line_items[0][price_data][unit_amount]",
+        amount.toString(),
+      );
       formBody.append("line_items[0][quantity]", "1");
       formBody.append("mode", "payment");
       formBody.append("success_url", redirectUrl);
       formBody.append("cancel_url", cancelUrl);
       formBody.append("client_reference_id", user.uid);
 
-      const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer sk_test_51THuc768t4KLuIXzHzoCJX3UIRVhebsOkUACPa1zLMfRWYThZOyeSACgK6kyxpNZIDTCZ7YsKug90UiC9WNgCGVI008twzfKzY",
-          "Content-Type": "application/x-www-form-urlencoded",
+      const response = await fetch(
+        "https://api.stripe.com/v1/checkout/sessions",
+        {
+          method: "POST",
+          headers: {
+            Authorization:
+              "Bearer sk_test_51THuc768t4KLuIXzHzoCJX3UIRVhebsOkUACPa1zLMfRWYThZOyeSACgK6kyxpNZIDTCZ7YsKug90UiC9WNgCGVI008twzfKzY",
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: formBody.toString(),
         },
-        body: formBody.toString()
-      });
+      );
 
       const resData = await response.json();
 
       if (resData.url) {
-         return resData.url;
+        return resData.url;
       }
       throw new Error(resData.error?.message || "Failed to get checkout URL");
     } catch (error: any) {
@@ -70,18 +87,33 @@ class StripeService {
     customDescription?: string;
     receiverId?: string;
     providerName?: string;
+    initialStatus?: "pending_release" | "completed" | "refunded" | "locked";
   }) {
     try {
-      const { amount, userId, appointmentId, customDescription, receiverId, providerName } = params;
+      const {
+        amount,
+        userId,
+        appointmentId,
+        customDescription,
+        receiverId,
+        providerName,
+        initialStatus,
+      } = params;
 
-      const adminQuery = query(collection(db, "users"), where("role", "==", "admin"), limit(1));
+      const adminQuery = query(
+        collection(db, "users"),
+        where("role", "==", "admin"),
+        limit(1),
+      );
       const adminDoc = await getDocs(adminQuery);
 
       let adminId = "system_admin"; // Fallback ID if no admin exists yet
       if (!adminDoc.empty) {
         adminId = adminDoc.docs[0].id;
       } else {
-        console.warn("No admin account found in database. Using fallback 'system_admin' for escrow.");
+        console.warn(
+          "No admin account found in database. Using fallback 'system_admin' for escrow.",
+        );
       }
 
       const baseAmount = Number(amount); // e.g. 5000
@@ -94,13 +126,15 @@ class StripeService {
         commission_amount: commissionAmount,
         release_amount: releaseAmount,
         currency: "PKR",
-        status: "pending_release",
+        status: initialStatus || "pending_release",
         sender_id: userId,
         receiver_id: receiverId || null,
         providerName: providerName || "",
         admin_id: adminId,
         appointment_id: appointmentId,
-        description: customDescription || `Stripe Escrow payment for appointment ${appointmentId}`,
+        description:
+          customDescription ||
+          `Stripe Escrow payment for appointment ${appointmentId}`,
         created_at: serverTimestamp(),
         gateway: "stripe",
       };
@@ -109,8 +143,8 @@ class StripeService {
       console.log("Stripe Transaction synced to Admin Escrow successfully.");
       return true;
     } catch (error) {
-       console.error("Failed creating Escrow log: ", error);
-       throw error;
+      console.error("Failed creating Escrow log: ", error);
+      throw error;
     }
   }
 
@@ -133,7 +167,10 @@ class StripeService {
     }
   }
 
-  async updateTransactionStatus(transactionId: string, status: "completed" | "refunded") {
+  async updateTransactionStatus(
+    transactionId: string,
+    status: "completed" | "refunded",
+  ) {
     try {
       const { doc, updateDoc } = await import("firebase/firestore");
       const transactionRef = doc(db, "escrow_transactions", transactionId);
@@ -149,7 +186,7 @@ class StripeService {
     try {
       const q = query(
         collection(db, "escrow_transactions"),
-        where("receiver_id", "==", providerId)
+        where("receiver_id", "==", providerId),
       );
       const snapshot = await getDocs(q);
       const transactions: any[] = [];

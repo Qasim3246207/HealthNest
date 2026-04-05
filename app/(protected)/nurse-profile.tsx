@@ -222,6 +222,7 @@ const NurseProfile = () => {
         appointmentDate: appointmentData.date,
         appointmentTime: appointmentData.time,
         status: "pending",
+        providerType: "nurse",
         serviceType: appointmentData.serviceType,
         notes: appointmentData.notes || "",
         address: appointmentData.address,
