@@ -47,7 +47,7 @@ const MedicineDeliveryChats = () => {
           time: conv.lastMessageTime
             ? formatTime(conv.lastMessageTime.toDate())
             : "",
-          unread: conv.patientUnreadCount || 0,
+          unread: (conv as any).patientUnreadCount || 0,
           online: false,
           type: "person" as const,
         }));

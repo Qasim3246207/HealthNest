@@ -10,7 +10,7 @@ export interface EscrowTransaction {
   commission_amount?: number;
   release_amount: number;
   currency: string;
-  status: "pending_release" | "completed" | "refunded";
+  status: "pending_release" | "completed" | "refunded" | "locked";
   sender_id: string;
   receiver_id: string | null;
   providerName?: string;
@@ -70,9 +70,10 @@ class StripeService {
     customDescription?: string;
     receiverId?: string;
     providerName?: string;
+    initialStatus?: "pending_release" | "completed" | "refunded" | "locked";
   }) {
     try {
-      const { amount, userId, appointmentId, customDescription, receiverId, providerName } = params;
+      const { amount, userId, appointmentId, customDescription, receiverId, providerName, initialStatus } = params;
 
       const adminQuery = query(collection(db, "users"), where("role", "==", "admin"), limit(1));
       const adminDoc = await getDocs(adminQuery);
@@ -94,7 +95,7 @@ class StripeService {
         commission_amount: commissionAmount,
         release_amount: releaseAmount,
         currency: "PKR",
-        status: "pending_release",
+        status: initialStatus || "pending_release",
         sender_id: userId,
         receiver_id: receiverId || null,
         providerName: providerName || "",

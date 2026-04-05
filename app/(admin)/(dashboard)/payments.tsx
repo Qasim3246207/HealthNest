@@ -102,11 +102,15 @@ export default function AdminPaymentsScreen() {
       ? "#FFF9C4"
       : item.status === "completed"
         ? "#C8E6C9"
+        : item.status === "locked"
+        ? "#E0E0E0"
         : "#FFCDD2";
     const textStatus = isPendingRelease
       ? "#FBC02D"
       : item.status === "completed"
         ? "#388E3C"
+        : item.status === "locked"
+        ? "#757575"
         : "#D32F2F";
     const payoutAmount = item.amount - (item.amount * item.commission) / 100;
 
