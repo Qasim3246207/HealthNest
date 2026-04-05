@@ -136,7 +136,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   );
 
   const isPaymentDone =
-    (appointment as any).paymentStatus === "completed" || isLabTest;
+    (appointment as any).paymentStatus === "completed" || isLabTest || appointment.providerType === "delivery";
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress}>
