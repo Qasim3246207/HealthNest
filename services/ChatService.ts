@@ -1,16 +1,16 @@
 import { db } from "@/config/firebase";
 import {
-  addDoc,
-  collection,
-  doc,
-  getDoc,
-  onSnapshot,
-  query,
-  setDoc,
-  Timestamp,
-  where,
-  orderBy,
-  limit
+    addDoc,
+    collection,
+    doc,
+    getDoc,
+    limit,
+    onSnapshot,
+    orderBy,
+    query,
+    setDoc,
+    Timestamp,
+    where,
 } from "firebase/firestore";
 
 export interface ChatMessage {
@@ -47,7 +47,7 @@ class ChatService {
     patientAvatar: string,
     deliveryPersonId: string,
     deliveryPersonName: string,
-    deliveryPersonAvatar: string
+    deliveryPersonAvatar: string,
   ): Promise<string> {
     try {
       const conversationId = `${patientId}_${deliveryPersonId}`;
@@ -83,7 +83,7 @@ class ChatService {
     senderName: string,
     senderAvatar: string,
     message: string,
-    recipientId?: string
+    recipientId?: string,
   ): Promise<void> {
     try {
       // Add message to messages collection
@@ -99,17 +99,25 @@ class ChatService {
 
       // Update conversation last message and increment unread count for recipient
       const conversationRef = doc(db, "conversations", conversationId);
-      const unreadIncrement = recipientId && recipientId !== senderId ? 1 : 0;
+
+      const convSnap = await getDoc(conversationRef);
+      let newUnreadCount = 1;
+      if (convSnap.exists()) {
+        const data = convSnap.data();
+        if (data.lastMessageSenderId === senderId) {
+          newUnreadCount = (data.unreadCount || 0) + 1;
+        }
+      }
 
       await setDoc(
         conversationRef,
         {
           lastMessage: message,
           lastMessageTime: Timestamp.now(),
-          unreadCount: unreadIncrement > 0 ? Math.max(0, (await getDoc(conversationRef)).data()?.unreadCount || 0) + 1 : 0,
+          unreadCount: newUnreadCount,
           lastMessageSenderId: senderId,
         },
-        { merge: true }
+        { merge: true },
       );
     } catch (error) {
       console.error("Error sending message:", error);
@@ -126,7 +134,7 @@ class ChatService {
         {
           unreadCount: 0,
         },
-        { merge: true }
+        { merge: true },
       );
 
       // Mark all messages in conversation as read
@@ -135,7 +143,7 @@ class ChatService {
         const q = query(
           collection(db, "messages"),
           where("conversationId", "==", conversationId),
-          where("read", "==", false)
+          where("read", "==", false),
         );
 
         const snapshot = await getDoc(conversationRef);
@@ -150,22 +158,21 @@ class ChatService {
   // Listen to messages in real-time (sort client-side to avoid index requirement)
   listenToMessages(
     conversationId: string,
-    callback: (messages: ChatMessage[]) => void
+    callback: (messages: ChatMessage[]) => void,
   ) {
     try {
       const q = query(
         collection(db, "messages"),
         where("conversationId", "==", conversationId),
         orderBy("timestamp", "asc"),
-        limit(100)
+        limit(100),
       );
 
       const unsubscribe = onSnapshot(q, (snapshot) => {
-        const messages: ChatMessage[] = snapshot.docs
-          .map((doc) => ({
-            id: doc.id,
-            ...(doc.data() as Omit<ChatMessage, "id">),
-          }));
+        const messages: ChatMessage[] = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...(doc.data() as Omit<ChatMessage, "id">),
+        }));
         callback(messages);
       });
 
@@ -182,26 +189,32 @@ class ChatService {
   listenToConversations(
     userId: string,
     callback: (conversations: Conversation[]) => void,
-    isDeliveryPerson: boolean = false
+    isDeliveryPerson: boolean = false,
   ) {
     try {
       const filterField = isDeliveryPerson ? "deliveryPersonId" : "patientId";
 
-        const q = query(
-          collection(db, "conversations"),
-          where(filterField, "==", userId),
-          orderBy("lastMessageTime", "desc"),
-          limit(50)
-        );
+      const q = query(
+        collection(db, "conversations"),
+        where(filterField, "==", userId),
+        orderBy("lastMessageTime", "desc"),
+        limit(50),
+      );
 
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-          const conversations: Conversation[] = snapshot.docs
-            .map((doc) => ({
-              id: doc.id,
-              ...(doc.data() as Omit<Conversation, "id">),
-            }));
-          callback(conversations);
-        });      return unsubscribe;
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        const conversations: Conversation[] = snapshot.docs
+          .map((doc) => ({
+            id: doc.id,
+            ...(doc.data() as Omit<Conversation, "id">),
+            unreadMatch: doc.data().lastMessageSenderId !== userId,
+          }))
+          .map((conv) => ({
+            ...conv,
+            patientUnreadCount: conv.unreadMatch ? conv.unreadCount : 0,
+          }));
+        callback(conversations);
+      });
+      return unsubscribe;
     } catch (error) {
       console.error("Error listening to conversations:", error);
       throw error;

@@ -5,20 +5,22 @@ import LoadingScreen from "@/component/LoadingScreen";
 import NotificationIconWithBadge from "@/component/NotificationIconWithBadge";
 import { colors, Fonts, sizes } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
-import LabTestService, { LabTestRequest, TestRequestStatus } from "@/services/LabTestService";
+import LabTestService, {
+    LabTestRequest,
+    TestRequestStatus,
+} from "@/services/LabTestService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
     RefreshControl,
     ScrollView,
     StatusBar,
     StyleSheet,
     Text,
     TouchableOpacity,
-    View,
+    View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -40,11 +42,11 @@ const TestRequests = () => {
     const unsubscribe = LabTestService.listenToLabTestRequests(
       user.uid,
       (requests) => {
-        console.log('[Lab] testRequests ->', requests.length);
+        console.log("[Lab] testRequests ->", requests.length);
         setTestRequests(requests);
         setLoading(false);
         setRefreshing(false);
-      }
+      },
     );
 
     return () => unsubscribe();
@@ -56,36 +58,56 @@ const TestRequests = () => {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'critical': return '#F44336';
-      case 'urgent': return '#FF9800';
-      case 'normal': return colors.primary;
-      default: return colors.gray;
+      case "critical":
+        return "#F44336";
+      case "urgent":
+        return "#FF9800";
+      case "normal":
+        return colors.primary;
+      default:
+        return colors.gray;
     }
   };
 
   const getStatusColor = (status: TestRequestStatus) => {
     switch (status) {
-      case "pending": return "#2196F3";
-      case "confirmed": return "#00BCD4";
-      case "sample_collected": return "#FF9800";
-      case "processing": return "#9C27B0";
-      case "report_ready": return colors.primary;
-      case "completed": return "#4CAF50";
-      case "cancelled": return colors.gray;
-      default: return colors.gray;
+      case "pending":
+        return "#2196F3";
+      case "confirmed":
+        return "#00BCD4";
+      case "sample_collected":
+        return "#FF9800";
+      case "processing":
+        return "#9C27B0";
+      case "report_ready":
+        return colors.primary;
+      case "completed":
+        return "#4CAF50";
+      case "cancelled":
+        return colors.gray;
+      default:
+        return colors.gray;
     }
   };
 
   const getStatusLabel = (status: TestRequestStatus) => {
     switch (status) {
-      case "pending": return "Pending";
-      case "confirmed": return "Confirmed";
-      case "sample_collected": return "Sample Collected";
-      case "processing": return "Processing";
-      case "report_ready": return "Report Ready";
-      case "completed": return "Completed";
-      case "cancelled": return "Cancelled";
-      default: return status;
+      case "pending":
+        return "Pending";
+      case "confirmed":
+        return "Confirmed";
+      case "sample_collected":
+        return "Sample Collected";
+      case "processing":
+        return "Processing";
+      case "report_ready":
+        return "Report Ready";
+      case "completed":
+        return "Completed";
+      case "cancelled":
+        return "Cancelled";
+      default:
+        return status;
     }
   };
 
@@ -94,21 +116,29 @@ const TestRequests = () => {
       request.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       request.testType.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter =
-      selectedFilter === "All" || getStatusLabel(request.status) === selectedFilter;
+      selectedFilter === "All" ||
+      getStatusLabel(request.status) === selectedFilter;
     const matchesType =
-      selectedType === "All" || 
-      (selectedType === "Home Sampling" && request.collectionType === "home_sampling") ||
+      selectedType === "All" ||
+      (selectedType === "Home Sampling" &&
+        request.collectionType === "home_sampling") ||
       (selectedType === "Lab Visit" && request.collectionType === "lab_visit");
     return matchesSearch && matchesFilter && matchesType;
   });
 
-  const typeFilterOptions: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  const typeFilterOptions: {
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
     { label: "All", icon: "grid" },
     { label: "Home Sampling", icon: "home" },
     { label: "Lab Visit", icon: "business" },
   ];
 
-  const statusFilterOptions: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  const statusFilterOptions: {
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
     { label: "All", icon: "grid" },
     { label: "Pending", icon: "alert-circle" },
     { label: "Confirmed", icon: "checkmark-circle" },
@@ -128,7 +158,7 @@ const TestRequests = () => {
 
       {/* Gradient Header */}
       <LinearGradient
-        colors={[LAB_THEME_COLOR, '#00B976', '#00D68F']}
+        colors={[LAB_THEME_COLOR, "#00B976", "#00D68F"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
@@ -136,7 +166,9 @@ const TestRequests = () => {
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.headerTitle}>Test Requests</Text>
-            <Text style={styles.headerSubtitle}>{filteredRequests.length} requests found</Text>
+            <Text style={styles.headerSubtitle}>
+              {filteredRequests.length} requests found
+            </Text>
           </View>
           <View style={styles.headerRightGroup}>
             <NotificationIconWithBadge color={colors.white} />
@@ -202,14 +234,20 @@ const TestRequests = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.primary]}
+            />
           }
         >
           {filteredRequests.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="flask-outline" size={60} color={colors.gray} />
               <Text style={styles.emptyText}>No requests found</Text>
-              <Text style={styles.emptySubtext}>Test requests from patients will appear here</Text>
+              <Text style={styles.emptySubtext}>
+                Test requests from patients will appear here
+              </Text>
             </View>
           ) : (
             filteredRequests.map((request) => (
@@ -230,13 +268,18 @@ const TestRequests = () => {
                     </View>
                     <View>
                       <Text style={styles.patientName}>{request.userName}</Text>
-                      <Text style={styles.patientPhone}>{request.userPhone}</Text>
+                      <Text style={styles.patientPhone}>
+                        {request.userPhone}
+                      </Text>
                     </View>
                   </View>
                   <View
                     style={[
                       styles.priorityBadge,
-                      { backgroundColor: getPriorityColor(request.priority) + "15" },
+                      {
+                        backgroundColor:
+                          getPriorityColor(request.priority) + "15",
+                      },
                     ]}
                   >
                     <Text
@@ -245,7 +288,8 @@ const TestRequests = () => {
                         { color: getPriorityColor(request.priority) },
                       ]}
                     >
-                      {request.priority.charAt(0).toUpperCase() + request.priority.slice(1)}
+                      {request.priority.charAt(0).toUpperCase() +
+                        request.priority.slice(1)}
                     </Text>
                   </View>
                 </View>
@@ -253,9 +297,17 @@ const TestRequests = () => {
                 {/* Test type shown inline with collection type */}
                 <View style={styles.collectionTypeBadge}>
                   <Ionicons
-                    name={request.collectionType === "home_sampling" ? "home" : "business"}
+                    name={
+                      request.collectionType === "home_sampling"
+                        ? "home"
+                        : "business"
+                    }
                     size={14}
-                    color={request.collectionType === "home_sampling" ? colors.primary : "#9C27B0"}
+                    color={
+                      request.collectionType === "home_sampling"
+                        ? colors.primary
+                        : "#9C27B0"
+                    }
                   />
                   <Text
                     style={[
@@ -268,7 +320,9 @@ const TestRequests = () => {
                       },
                     ]}
                   >
-                    {request.collectionType === "home_sampling" ? "Home Sampling" : "Lab Visit"}
+                    {request.collectionType === "home_sampling"
+                      ? "Home Sampling"
+                      : "Lab Visit"}
                   </Text>
                   <Text style={styles.scheduledTime}>
                     • {request.scheduledDate}, {request.scheduledTime}
@@ -276,13 +330,25 @@ const TestRequests = () => {
                 </View>
 
                 {/* Brief test name */}
-                <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: colors.text, marginBottom: 6 }} numberOfLines={1}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontFamily: Fonts.medium,
+                    color: colors.text,
+                    marginBottom: 6,
+                  }}
+                  numberOfLines={1}
+                >
                   {request.testType} — {request.tests?.join(", ")}
                 </Text>
 
                 {request.address && (
                   <View style={styles.addressContainer}>
-                    <Ionicons name="location-outline" size={14} color={colors.gray} />
+                    <Ionicons
+                      name="location-outline"
+                      size={14}
+                      color={colors.gray}
+                    />
                     <Text style={styles.addressText} numberOfLines={1}>
                       {request.address}
                     </Text>
@@ -293,16 +359,25 @@ const TestRequests = () => {
                   <View
                     style={[
                       styles.statusBadge,
-                      { backgroundColor: getStatusColor(request.status) + "15" },
+                      {
+                        backgroundColor: getStatusColor(request.status) + "15",
+                      },
                     ]}
                   >
                     <Text
-                      style={[styles.statusText, { color: getStatusColor(request.status) }]}
+                      style={[
+                        styles.statusText,
+                        { color: getStatusColor(request.status) },
+                      ]}
                     >
                       {getStatusLabel(request.status)}
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.gray} />
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.gray}
+                  />
                 </View>
               </TouchableOpacity>
             ))
@@ -328,13 +403,13 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   headerRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   headerTitle: {
@@ -345,16 +420,16 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     fontFamily: Fonts.regular,
-    color: 'rgba(255,255,255,0.8)',
+    color: "rgba(255,255,255,0.8)",
     marginTop: 4,
   },
   headerIcon: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   contentContainer: {
     flex: 1,

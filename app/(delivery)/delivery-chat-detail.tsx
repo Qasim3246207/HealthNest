@@ -1,21 +1,20 @@
-import ToraAIChat from '@/component/ToraAIChat';
-import LoadingScreen from '@/component/LoadingScreen';
-import { colors, Fonts } from '@/constant/theme';
-import { useAuthContext } from '@/hooks/useFirebaseAuth';
-import ChatService from '@/services/ChatService';
-import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import LoadingScreen from "@/component/LoadingScreen";
+import ToraAIChat from "@/component/ToraAIChat";
+import { colors, Fonts } from "@/constant/theme";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import ChatService from "@/services/ChatService";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Platform,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { IMessage } from 'react-native-gifted-chat';
+    Platform,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
+} from "react-native";
+import { IMessage } from "react-native-gifted-chat";
 
 const DeliveryChatDetail = () => {
   const router = useRouter();
@@ -26,7 +25,7 @@ const DeliveryChatDetail = () => {
   const patientName = params.customerName as string;
   const patientAvatar = params.customerAvatar as string;
 
-  const [conversationId, setConversationId] = useState<string>('');
+  const [conversationId, setConversationId] = useState<string>("");
   const [messages, setMessages] = useState<IMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +37,7 @@ const DeliveryChatDetail = () => {
     const initializeConversation = async () => {
       try {
         if (!user?.uid) {
-          setError('User not authenticated');
+          setError("User not authenticated");
           setLoading(false);
           return;
         }
@@ -48,31 +47,35 @@ const DeliveryChatDetail = () => {
           patientName,
           patientAvatar,
           user.uid,
-          user.firstname || 'Delivery Partner',
-          'https://via.placeholder.com/100'
+          user.firstname || "Delivery Partner",
+          "",
         );
 
         setConversationId(convId);
 
         // Listen to messages
         unsubscribe = ChatService.listenToMessages(convId, (msgs) => {
-          const giftedMessages: IMessage[] = msgs.map((doc) => ({
-            _id: doc.id,
-            text: doc.message,
-            createdAt: doc.timestamp.toDate(),
-            user: {
-              _id: doc.senderId,
-              name: doc.senderName,
-              avatar: doc.senderAvatar || 'https://via.placeholder.com/100',
-            },
-          })).reverse();
+          const giftedMessages: IMessage[] = msgs
+            .map((doc) => ({
+              _id: doc.id,
+              text: doc.message,
+              createdAt: doc.timestamp.toDate(),
+              user: {
+                _id: doc.senderId,
+                name: doc.senderName,
+                avatar:
+                  doc.senderAvatar ||
+                  `https://ui-avatars.com/api/?name=${encodeURIComponent(doc.senderName || "U")}&background=random`,
+              },
+            }))
+            .reverse();
 
           setMessages(giftedMessages);
           setLoading(false);
         });
       } catch (err) {
-        console.error('Error initializing conversation:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load chat');
+        console.error("Error initializing conversation:", err);
+        setError(err instanceof Error ? err.message : "Failed to load chat");
         setLoading(false);
       }
     };
@@ -96,26 +99,31 @@ const DeliveryChatDetail = () => {
     }
   }, [messages, conversationId, user?.uid]);
 
-  const onSend = useCallback(async (newMessages: IMessage[] = []) => {
-    if (!conversationId || !user?.uid) return;
-    const msg = newMessages[0];
+  const onSend = useCallback(
+    async (newMessages: IMessage[] = []) => {
+      if (!conversationId || !user?.uid) return;
+      const msg = newMessages[0];
 
-    try {
-      await ChatService.sendMessage(
-        conversationId,
-        user.uid,
-        user.firstname || 'Delivery Partner',
-        'https://via.placeholder.com/100',
-        msg.text,
-        patientId
-      );
-    } catch (error) {
-      console.error('Error sending message:', error);
-    }
-  }, [conversationId, user?.uid, patientId]);
+      try {
+        await ChatService.sendMessage(
+          conversationId,
+          user.uid,
+          user.firstname || "Delivery Partner",
+          "",
+          msg.text,
+          patientId,
+        );
+      } catch (error) {
+        console.error("Error sending message:", error);
+      }
+    },
+    [conversationId, user?.uid, patientId],
+  );
 
   if (loading) {
-    return <LoadingScreen icon="chatbubble-ellipses" message="Loading chat..." />;
+    return (
+      <LoadingScreen icon="chatbubble-ellipses" message="Loading chat..." />
+    );
   }
 
   return (
@@ -141,8 +149,8 @@ const DeliveryChatDetail = () => {
         messages={messages}
         onSend={onSend}
         user={{
-          _id: user?.uid || '',
-          name: user?.firstname || 'Delivery Partner',
+          _id: user?.uid || "",
+          name: user?.firstname || "Delivery Partner",
         }}
       />
     </View>
@@ -154,21 +162,21 @@ export default DeliveryChatDetail;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: "#F8F9FA",
   },
   loadingContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.white
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.white,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: colors.primary,
     paddingVertical: 12,
     paddingHorizontal: 16,
     gap: 12,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight! + 10 : 50,
+    paddingTop: Platform.OS === "android" ? StatusBar.currentHeight! + 10 : 50,
   },
   headerInfo: {
     flex: 1,
@@ -181,6 +189,6 @@ const styles = StyleSheet.create({
   headerStatus: {
     fontSize: 12,
     fontFamily: Fonts.regular,
-    color: 'rgba(255,255,255,0.8)',
+    color: "rgba(255,255,255,0.8)",
   },
 });

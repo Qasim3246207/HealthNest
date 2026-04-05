@@ -1,12 +1,14 @@
-import ChatListComponent from '@/component/ChatListComponent';
-import LoadingScreen from '@/component/LoadingScreen';
-import { colors } from '@/constant/theme';
-import { useAuthContext } from '@/hooks/useFirebaseAuth';
-import NurseChatService, { NurseConversation } from '@/services/NurseChatService';
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import ChatListComponent from "@/component/ChatListComponent";
+import LoadingScreen from "@/component/LoadingScreen";
+import { colors } from "@/constant/theme";
+import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import NurseChatService, {
+    NurseConversation,
+} from "@/services/NurseChatService";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 interface NurseChat {
   id: string;
@@ -16,7 +18,7 @@ interface NurseChat {
   time: string;
   unread?: number;
   online?: boolean;
-  type: 'person' | 'ai';
+  type: "person" | "ai";
 }
 
 const NurseChats = () => {
@@ -36,17 +38,21 @@ const NurseChats = () => {
       (convs: NurseConversation[]) => {
         const formattedConvs: NurseChat[] = convs.map((conv) => ({
           id: conv.id,
-          name: conv.nurseName,
-          avatar: conv.nurseAvatar || 'https://i.pravatar.cc/150?img=1',
-          lastMessage: conv.lastMessage || 'Start a conversation',
-          time: conv.lastMessageTime ? formatTime(conv.lastMessageTime.toDate()) : '',
+          name: conv.nurseName || "Nurse",
+          avatar:
+            conv.nurseAvatar ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.nurseName || "Nurse")}&background=random`,
+          lastMessage: conv.lastMessage || "Start a conversation",
+          time: conv.lastMessageTime
+            ? formatTime(conv.lastMessageTime.toDate())
+            : "",
           unread: conv.patientUnreadCount || 0,
           online: false,
-          type: 'person' as const,
+          type: "person" as const,
         }));
         setConversations(formattedConvs);
         setLoading(false);
-      }
+      },
     );
 
     return () => unsubscribe();
@@ -58,35 +64,38 @@ const NurseChats = () => {
     const dayDiff = Math.floor(diff / (1000 * 60 * 60 * 24));
 
     if (dayDiff === 0) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     } else if (dayDiff === 1) {
-      return 'Yesterday';
+      return "Yesterday";
     } else if (dayDiff < 7) {
-      return date.toLocaleDateString([], { weekday: 'short' });
+      return date.toLocaleDateString([], { weekday: "short" });
     } else {
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      return date.toLocaleDateString([], { month: "short", day: "numeric" });
     }
   };
 
   const handleChatPress = (nurse: NurseChat) => {
     router.push({
-      pathname: '/(protected)/nurse-chat-detail',
+      pathname: "/(protected)/nurse-chat-detail",
       params: {
-        nurseId: nurse.id.split('_')[1] || nurse.id, // Extract nurse ID from conversation ID
+        nurseId: nurse.id.split("_")[1] || nurse.id, // Extract nurse ID from conversation ID
         nurseName: nurse.name,
-        nurseAvatar: nurse.avatar || '',
-        useTora: 'false',
+        nurseAvatar: nurse.avatar || "",
+        useTora: "false",
       },
     });
   };
 
   const handleAIChatPress = () => {
     router.push({
-      pathname: '/(protected)/nurse-chat-detail',
+      pathname: "/(protected)/nurse-chat-detail",
       params: {
-        nurseId: 'tora',
-        nurseName: 'Tora AI',
-        useTora: 'true',
+        nurseId: "tora",
+        nurseName: "Tora AI",
+        useTora: "true",
       },
     });
   };
@@ -96,7 +105,7 @@ const NurseChats = () => {
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.container}>
+    <SafeAreaView edges={["bottom"]} style={styles.container}>
       <ChatListComponent
         users={conversations}
         onChatPress={handleChatPress}
@@ -118,7 +127,7 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

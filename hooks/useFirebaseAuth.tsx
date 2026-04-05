@@ -1,37 +1,37 @@
+import { auth, db, storage } from "@/config/firebase";
+import { firebaseMessages } from "@/constant/messages";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as AuthSession from "expo-auth-session";
 import * as FileSystem from "expo-file-system";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
-    createUserWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   deleteUser,
-    EmailAuthProvider,
-    updatePassword as firebaseUpdatePassword,
-    GoogleAuthProvider,
-    onAuthStateChanged,
-    reauthenticateWithCredential,
-    sendEmailVerification,
-    sendPasswordResetEmail,
-    signInWithCredential,
-    signInWithEmailAndPassword,
-    signOut,
+  EmailAuthProvider,
+  updatePassword as firebaseUpdatePassword,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signOut,
 } from "firebase/auth";
 import {
-    addDoc,
-    collection,
+  addDoc,
+  collection,
   deleteDoc,
-    doc,
-    getDoc,
-    getDocs,
-    query,
-    setDoc,
-    where,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  where,
 } from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-  import { auth, db, storage } from "@/config/firebase";
-import { firebaseMessages } from "@/constant/messages";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 import { useToast } from "@/component/Toast/ToastProvider";
 
@@ -263,10 +263,14 @@ export const AuthProvider = ({ children }: any) => {
           ...data,
           role: resolvedRole,
           email: data?.email || firebaseUser.email || "",
-          profileCompleted: sourceCollection === "admins" ? true : !!data?.profileCompleted,
+          profileCompleted:
+            sourceCollection === "admins" ? true : !!data?.profileCompleted,
         } as UserProfile;
-        
-        console.log(`[getUserProfile] buildProfile returning from ${sourceCollection}:`, returnedProfile);
+
+        console.log(
+          `[getUserProfile] buildProfile returning from ${sourceCollection}:`,
+          returnedProfile,
+        );
         return returnedProfile;
       };
 
@@ -274,9 +278,16 @@ export const AuthProvider = ({ children }: any) => {
       const adminRef = doc(db, "admins", firebaseUser.uid);
       try {
         const adminSnap = await getDoc(adminRef);
-        console.log("[getUserProfile] adminSnap exists?", adminSnap.exists(), "for uid:", firebaseUser.uid);
+        console.log(
+          "[getUserProfile] adminSnap exists?",
+          adminSnap.exists(),
+          "for uid:",
+          firebaseUser.uid,
+        );
         if (adminSnap.exists()) {
-          console.log("[getUserProfile] Found admin profile, building profile...");
+          console.log(
+            "[getUserProfile] Found admin profile, building profile...",
+          );
           return buildProfile(adminSnap.data(), "admins");
         }
       } catch (err) {
@@ -286,9 +297,16 @@ export const AuthProvider = ({ children }: any) => {
       const userRef = doc(db, "users", firebaseUser.uid);
       try {
         const userSnap = await getDoc(userRef);
-        console.log("[getUserProfile] userSnap exists?", userSnap.exists(), "for uid:", firebaseUser.uid);
+        console.log(
+          "[getUserProfile] userSnap exists?",
+          userSnap.exists(),
+          "for uid:",
+          firebaseUser.uid,
+        );
         if (userSnap.exists()) {
-          console.log("[getUserProfile] Found user profile, building profile...");
+          console.log(
+            "[getUserProfile] Found user profile, building profile...",
+          );
           return buildProfile(userSnap.data(), "users");
         }
       } catch (err) {
@@ -305,7 +323,9 @@ export const AuthProvider = ({ children }: any) => {
           const userByEmailSnap = await getDocs(userByEmailQ);
           if (!userByEmailSnap.empty) {
             const userData = userByEmailSnap.docs[0].data() as any;
-            const resolvedUserRole = normalizeRole(userData?.role || "user") as string;
+            const resolvedUserRole = normalizeRole(
+              userData?.role || "user",
+            ) as string;
             const migratedUser = {
               ...userData,
               uid: firebaseUser.uid,
@@ -316,7 +336,10 @@ export const AuthProvider = ({ children }: any) => {
             try {
               await setDoc(userRef, migratedUser, { merge: true });
             } catch (syncErr) {
-              console.warn("Failed to sync user email-fallback profile:", syncErr);
+              console.warn(
+                "Failed to sync user email-fallback profile:",
+                syncErr,
+              );
             }
             return buildProfile(migratedUser, "users");
           }
@@ -325,18 +348,12 @@ export const AuthProvider = ({ children }: any) => {
         }
       }
 
-      // Final default profile
-      return {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || "",
-        firstname: firebaseUser.displayName?.split(" ")[0] || "",
-        lastname: firebaseUser.displayName?.split(" ").slice(1).join(" ") || "",
-        phoneNumber: firebaseUser.phoneNumber || "",
-        role: "user",
-        createdAt: Date.now(),
-        profileCompleted: true,
-        emailVerified: firebaseUser.emailVerified,
-      } as UserProfile;
+      // If no valid profile found, clear the residual invalid auth session
+      try {
+        await signOut(auth);
+      } catch (e) {}
+
+      return null;
     } catch (e) {
       return null;
     }
@@ -381,12 +398,12 @@ export const AuthProvider = ({ children }: any) => {
       // Send email verification
       await sendEmailVerification(res.user);
 
-      const userData: UserProfile = {
+      const userData: any = {
         uid,
         email,
-        firstname: fullName || undefined,
+        firstname: fullName || null,
         lastname: "",
-        phoneNumber: phone || undefined,
+        phoneNumber: phone || null,
         role: "user",
         createdAt: Date.now(),
       };
@@ -484,9 +501,9 @@ export const AuthProvider = ({ children }: any) => {
         firstname: values.firstname,
         lastname: values.lastname,
         role: mapRoleToInternal(values.role),
-        deliveryBoyType: values.deliveryBoyType || undefined,
-        phoneNumber: values.phoneNumber,
-        dateOfBirth: values.dateOfBirth,
+        deliveryBoyType: values.deliveryBoyType || null,
+        phoneNumber: values.phoneNumber || null,
+        dateOfBirth: values.dateOfBirth || null,
         createdAt: new Date().toISOString(),
         verified: false,
       };
@@ -529,6 +546,7 @@ export const AuthProvider = ({ children }: any) => {
 
       return { requiresVerification: true };
     } catch (err: any) {
+      console.error("Registration Error: ", err);
       const msg =
         (firebaseMessages.errors as any)[err.code as string] ||
         firebaseMessages.errors["auth/internal-error"];
@@ -552,6 +570,17 @@ export const AuthProvider = ({ children }: any) => {
       await signInWithEmailAndPassword(auth, values.email, values.password);
 
       const profile = await getUserProfile();
+
+      if (!profile) {
+        await signOut(auth);
+        setUser(null);
+        toast.show({
+          type: "error",
+          text1: "Login Failed",
+          text2: "Incomplete account or missing profile.",
+        } as any);
+        return { success: false };
+      }
 
       const needsApproval =
         profile &&
@@ -600,6 +629,7 @@ export const AuthProvider = ({ children }: any) => {
   const loginWithGoogle = async () => {
     try {
       setLoading(true);
+      skipAuthHandlingRef.current = true; // Tell the auth listener to ignore the upcoming temporary login
 
       // Build a Google OAuth2 redirect URI using Expo Auth Session
       const redirectUri = AuthSession.makeRedirectUri({ scheme: "healthnest" });
@@ -664,11 +694,18 @@ export const AuthProvider = ({ children }: any) => {
         );
       }
 
+      skipAuthHandlingRef.current = false;
       const profile = await getUserProfile();
+
+      if (!profile) {
+        throw new Error("profile-creation-failed");
+      }
+
       setUser(profile);
 
       return { success: true, user: profile };
     } catch (err: any) {
+      skipAuthHandlingRef.current = false;
       console.warn("Google sign-in error:", err);
       const msg =
         (firebaseMessages.errors as any)[err.code as string] ||
@@ -704,13 +741,18 @@ export const AuthProvider = ({ children }: any) => {
         getDoc(doc(db, "admins", uid)),
       ]);
       const profilePhone = (
-        userSnap.data()?.phoneNumber || adminSnap.data()?.phoneNumber || ""
+        userSnap.data()?.phoneNumber ||
+        adminSnap.data()?.phoneNumber ||
+        ""
       ).toString();
       if (profilePhone) {
         phoneDigits = profilePhone.replace(/\D+/g, "");
       }
     } catch (error) {
-      console.warn("Failed to read user profile before account deletion:", error);
+      console.warn(
+        "Failed to read user profile before account deletion:",
+        error,
+      );
     }
 
     try {
@@ -838,7 +880,9 @@ export const AuthProvider = ({ children }: any) => {
   // ---------------------------------------------------
   // Save additional info (role-specific) and mark profile completed
   // ---------------------------------------------------
-  const convertLocalUriToDataUrl = async (uri: string): Promise<string | null> => {
+  const convertLocalUriToDataUrl = async (
+    uri: string,
+  ): Promise<string | null> => {
     try {
       if (uri.startsWith("data:image")) return uri;
       const base64 = await FileSystem.readAsStringAsync(uri, {
@@ -856,21 +900,27 @@ export const AuthProvider = ({ children }: any) => {
       if (!auth.currentUser) throw new Error("Not authenticated");
       const uid = auth.currentUser.uid;
       const profileCollection = user?.role === "admin" ? "admins" : "users";
-      
+
       // Upload profile image if it is a local file URI
       let updatedProfileImage = (info as any).profileImage;
       if (
         updatedProfileImage &&
         (updatedProfileImage.startsWith("file://") ||
           updatedProfileImage.startsWith("content://") ||
-          (updatedProfileImage.startsWith("data:") && !updatedProfileImage.startsWith("data:image")) ||
-          (!updatedProfileImage.startsWith("http") && !updatedProfileImage.startsWith("data:image")))
+          (updatedProfileImage.startsWith("data:") &&
+            !updatedProfileImage.startsWith("data:image")) ||
+          (!updatedProfileImage.startsWith("http") &&
+            !updatedProfileImage.startsWith("data:image")))
       ) {
         try {
           const blob: any = await new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
-            xhr.onload = function() { resolve(xhr.response); };
-            xhr.onerror = function() { reject(new TypeError("Network request failed")); };
+            xhr.onload = function () {
+              resolve(xhr.response);
+            };
+            xhr.onerror = function () {
+              reject(new TypeError("Network request failed"));
+            };
             xhr.responseType = "blob";
             xhr.open("GET", updatedProfileImage, true);
             xhr.send(null);
@@ -886,7 +936,8 @@ export const AuthProvider = ({ children }: any) => {
             updatedProfileImage.startsWith("file://") ||
             updatedProfileImage.startsWith("content://")
           ) {
-            const fallbackImage = await convertLocalUriToDataUrl(updatedProfileImage);
+            const fallbackImage =
+              await convertLocalUriToDataUrl(updatedProfileImage);
             if (fallbackImage) {
               updatedProfileImage = fallbackImage;
               (info as any).profileImage = fallbackImage;
@@ -901,11 +952,14 @@ export const AuthProvider = ({ children }: any) => {
         updatedCertification &&
         (updatedCertification.startsWith("file://") ||
           updatedCertification.startsWith("content://") ||
-          (updatedCertification.startsWith("data:") && !updatedCertification.startsWith("data:image")) ||
-          (!updatedCertification.startsWith("http") && !updatedCertification.startsWith("data:image")))
+          (updatedCertification.startsWith("data:") &&
+            !updatedCertification.startsWith("data:image")) ||
+          (!updatedCertification.startsWith("http") &&
+            !updatedCertification.startsWith("data:image")))
       ) {
         // Convert to base64 first (more reliable than Firebase Storage)
-        const base64Image = await convertLocalUriToDataUrl(updatedCertification);
+        const base64Image =
+          await convertLocalUriToDataUrl(updatedCertification);
         if (base64Image) {
           updatedCertification = base64Image;
           (info as any).certification = base64Image;
@@ -914,8 +968,12 @@ export const AuthProvider = ({ children }: any) => {
           try {
             const blob: any = await new Promise((resolve, reject) => {
               const xhr = new XMLHttpRequest();
-              xhr.onload = function() { resolve(xhr.response); };
-              xhr.onerror = function() { reject(new TypeError("Network request failed")); };
+              xhr.onload = function () {
+                resolve(xhr.response);
+              };
+              xhr.onerror = function () {
+                reject(new TypeError("Network request failed"));
+              };
               xhr.responseType = "blob";
               xhr.open("GET", updatedCertification, true);
               xhr.send(null);
@@ -1157,9 +1215,9 @@ export const AuthProvider = ({ children }: any) => {
                   firstname: pendingUser.firstname,
                   lastname: pendingUser.lastname,
                   role: normalizedRole,
-                  deliveryBoyType: pendingUser.deliveryBoyType || undefined,
-                  phoneNumber: pendingUser.phoneNumber,
-                  dateOfBirth: pendingUser.dateOfBirth,
+                  deliveryBoyType: pendingUser.deliveryBoyType || null,
+                  phoneNumber: pendingUser.phoneNumber || null,
+                  dateOfBirth: pendingUser.dateOfBirth || null,
                   emailVerified: true,
                   profileCompleted: isHomeSamplingComplete ? true : false,
                   approvalStatus: "approved",
@@ -1204,7 +1262,10 @@ export const AuthProvider = ({ children }: any) => {
                       ),
                   );
                 } catch (cleanupErr) {
-                  console.warn("Pending user email cleanup failed:", cleanupErr);
+                  console.warn(
+                    "Pending user email cleanup failed:",
+                    cleanupErr,
+                  );
                 }
 
                 // Create publicPhoneIndex entry
@@ -1368,4 +1429,3 @@ export const useFirebaseAuth = () => {
 
 // Alias for compatibility with existing imports
 export const useAuthContext = useFirebaseAuth;
-

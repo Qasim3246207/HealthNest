@@ -4,16 +4,16 @@ import { useRouter } from "expo-router";
 import { useFormik } from "formik";
 import React, { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    Dimensions,
-    Image,
-    Platform,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  Image,
+  Platform,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import * as Yup from "yup";
@@ -312,7 +312,7 @@ export default function SignupScreen() {
                 setCountryCode(code);
                 setCountryFlag(flag);
               }}
-              placeholder="3123456789"
+              placeholder="312345678"
               maxLength={10}
             />
 
@@ -583,9 +583,7 @@ export default function SignupScreen() {
               disabled={!canSubmit}
               containerStyle={[
                 styles.submitButton,
-                !canSubmit
-                  ? styles.submitButtonDisabled
-                  : undefined,
+                !canSubmit ? styles.submitButtonDisabled : undefined,
               ]}
               gradientColors={[colors.primary, "#00D68F"]}
             >

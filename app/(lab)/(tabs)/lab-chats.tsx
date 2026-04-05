@@ -40,7 +40,8 @@ const LabChats = () => {
           name: conv.deliveryPersonName || "Home Sampler",
           samplerId: conv.deliveryPersonId || "",
           avatar:
-            conv.deliveryPersonAvatar || "https://i.pravatar.cc/150?img=11",
+            conv.deliveryPersonAvatar ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.deliveryPersonName || "D P")}&background=random`,
           lastMessage: conv.lastMessage || "Start a conversation",
           time: conv.lastMessageTime
             ? formatTime(conv.lastMessageTime.toDate())
@@ -112,6 +113,6 @@ export default LabChats;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.scaffoldBackground,
+    backgroundColor: colors.white,
   },
 });

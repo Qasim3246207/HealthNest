@@ -3,23 +3,23 @@ import ConfirmationModal from "@/component/ModalComponent/ConfirmationModal";
 import { useToast } from "@/component/Toast/ToastProvider";
 import { colors, Fonts } from "@/constant/theme";
 import { useAuthContext } from "@/hooks/useFirebaseAuth";
+import ChatService from "@/services/ChatService";
 import LabTestService, { LabTestRequest } from "@/services/LabTestService";
 import NotificationService from "@/services/NotificationService";
-import ChatService from "@/services/ChatService";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    FlatList,
-    Modal,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Animated,
+  FlatList,
+  Modal,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -71,9 +71,10 @@ const TestDetailScreen = () => {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  const statusFlow = testDetail?.collectionType === "home_sampling" 
-    ? ["pending", "sample_collected", "processing", "completed"] 
-    : ["pending", "processing", "completed"];
+  const statusFlow =
+    testDetail?.collectionType === "home_sampling"
+      ? ["pending", "sample_collected", "processing", "completed"]
+      : ["pending", "processing", "completed"];
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -543,19 +544,21 @@ const TestDetailScreen = () => {
             </View>
           )}
 
-          {(testDetail.status === "pending" || testDetail.status === "confirmed" || testDetail.status === "sample_collected") && (
-            <AppButton
-              title="Start Processing"
-              onPress={() => handleStatusChange("processing")}
-            />
-          )}
+        {(testDetail.status === "pending" ||
+          testDetail.status === "confirmed" ||
+          testDetail.status === "sample_collected") && (
+          <AppButton
+            title="Start Processing"
+            onPress={() => handleStatusChange("processing")}
+          />
+        )}
 
-          {testDetail.status === "processing" && (
-            <AppButton
-              title="Mark as Completed"
-              onPress={() => setShowConfirmModal(true)}
-            />
-          )}
+        {testDetail.status === "processing" && (
+          <AppButton
+            title="Mark as Completed"
+            onPress={() => setShowConfirmModal(true)}
+          />
+        )}
       </View>
 
       <ConfirmationModal
