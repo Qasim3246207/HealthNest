@@ -185,6 +185,12 @@ const Reports = () => {
             <View style={styles.headerIcon}>
             <Ionicons name="document-text" size={24} color="rgba(255,255,255,0.9)" />
           </View>
+          <TouchableOpacity 
+            style={[styles.headerIcon, { marginLeft: 10 }]}
+            onPress={() => router.push("/(lab)/upload-report" as any)}
+          >
+            <Ionicons name="add" size={24} color="rgba(255,255,255,0.9)" />
+          </TouchableOpacity>
         </View>
       </LinearGradient>
 
