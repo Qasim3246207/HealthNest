@@ -87,7 +87,7 @@ const _layout = () => {
     },
     {
       name: "madical-record",
-      label: "Records",
+      label: "Report Results",
       icon: "document-text-outline" as const,
       iconFilled: "document-text" as const,
     },

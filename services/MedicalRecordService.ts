@@ -10,7 +10,11 @@ import {
     Timestamp,
     updateDoc,
     where,
+    getDoc,
 } from "firebase/firestore";
+import { ref, getDownloadURL, uploadBytes } from "firebase/storage";
+import { storage } from "@/config/firebase";
+import * as FileSystem from "expo-file-system/legacy";
 
 export type RecordType = "lab_report" | "prescription" | "diagnosis" | "imaging" | "other";
 export type RecordStatus = "new" | "viewed" | "pending" | "processing" | "ready" | "sent" | "delivered" | "completed";
@@ -58,12 +62,12 @@ class MedicalRecordService {
 
   // Create a new medical record
   async createRecord(
-    data: Omit<MedicalRecord, "id" | "createdAt" | "updatedAt" | "status">
+    data: Omit<MedicalRecord, "id" | "createdAt" | "updatedAt" | "status"> & { status?: RecordStatus }
   ): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, this.collectionName), {
-        ...data,
         status: "new",
+        ...data,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       });
@@ -243,6 +247,68 @@ class MedicalRecordService {
     } catch (error) {
       console.error("Error updating record status:", error);
       throw error;
+    }
+  }
+
+  // Upload a report file to Firebase Storage (Simplified for reference)
+  async uploadReportFile(userId: string, uri: string, fileName: string): Promise<string> {
+    try {
+      // NOTE: This is currently bypassed in the UI due to environment-specific storage issues.
+      // It remains here as a placeholder for future native storage implementation.
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const storagePath = `reports/${userId}/${Date.now()}_${fileName}`;
+      const fileRef = ref(storage, storagePath);
+      await uploadBytes(fileRef, blob);
+      return await getDownloadURL(fileRef);
+    } catch (error: any) {
+      console.error("Upload error:", error);
+      throw error;
+    }
+  }
+
+  // Find a patient by phone or email
+  async findPatient(queryStr: string): Promise<any | null> {
+    try {
+      const usersRef = collection(db, "users");
+      
+      // Try email first
+      const emailQ = query(usersRef, where("email", "==", queryStr.toLowerCase().trim()), where("role", "==", "user"));
+      const emailSnap = await getDocs(emailQ);
+      if (!emailSnap.empty) {
+        return { uid: emailSnap.docs[0].id, ...emailSnap.docs[0].data() };
+      }
+
+      // Try phone
+      const phoneDigits = queryStr.replace(/\D/g, "");
+      if (phoneDigits) {
+        const phoneQ = query(usersRef, where("phoneNumber", "==", phoneDigits), where("role", "==", "user"));
+        const phoneSnap = await getDocs(phoneQ);
+        if (!phoneSnap.empty) {
+          return { uid: phoneSnap.docs[0].id, ...phoneSnap.docs[0].data() };
+        }
+        
+        // Try with +92 prefix if not present
+        if (!queryStr.startsWith("+")) {
+            const formattedPhone = `+92${phoneDigits}`;
+            const phoneQ2 = query(usersRef, where("phoneNumber", "==", formattedPhone), where("role", "==", "user"));
+            const phoneSnap2 = await getDocs(phoneQ2);
+            if (!phoneSnap2.empty) {
+                return { uid: phoneSnap2.docs[0].id, ...phoneSnap2.docs[0].data() };
+            }
+        }
+      }
+
+      // Try UID
+      const uidDoc = await getDoc(doc(db, "users", queryStr));
+      if (uidDoc.exists() && uidDoc.data().role === "user") {
+          return { uid: uidDoc.id, ...uidDoc.data() };
+      }
+
+      return null;
+    } catch (error) {
+      console.error("Error finding patient:", error);
+      return null;
     }
   }
 }

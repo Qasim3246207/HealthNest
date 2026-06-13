@@ -165,15 +165,17 @@ const MedicalRecordCard: React.FC<MedicalRecordCardProps> = ({
         {/* Action Buttons */}
         <View style={styles.actionsRow}>
           <RecordActionButton
-            icon="eye-outline"
-            label="View"
-            onPress={onView}
+            icon="document-text-outline"
+            label="View Result"
+            onPress={onView || onPress}
           />
-          <RecordActionButton
-            icon="download-outline"
-            label="Download"
-            onPress={onDownload}
-          />
+          {onDownload && (
+            <RecordActionButton
+              icon="download-outline"
+              label="Download"
+              onPress={onDownload}
+            />
+          )}
           <RecordActionButton
             icon="share-social-outline"
             label="Share"

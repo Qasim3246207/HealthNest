@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+    Alert,
     Animated,
     Dimensions,
     Image,
@@ -124,20 +125,14 @@ const Profile = () => {
             )}
             <Text style={styles.headerName}>{userInfo.fullName}</Text>
             <Text style={styles.headerEmail}>{userInfo.email}</Text>
-            <View style={styles.headerBadgesRow}>
-              <View style={styles.headerBadge}>
-                <Text style={styles.headerBadgeText}>
-                  {userInfo.role === "USER" ? "PATIENT" : userInfo.role}
-                </Text>
-              </View>
-              {userInfo.bloodGroup && (
-                <View style={[styles.headerBadge, styles.headerBadgeSecondary]}>
-                  <Text style={styles.headerBadgeText}>
-                    {userInfo.bloodGroup}
-                  </Text>
-                </View>
-              )}
-            </View>
+            <TouchableOpacity 
+              style={styles.patientIdContainer}
+              onPress={() => Alert.alert("Patient ID", user?.uid || "N/A")}
+            >
+              <Ionicons name="finger-print-outline" size={12} color="rgba(255,255,255,0.7)" />
+              <Text style={styles.patientIdText}>ID: {user?.uid?.substring(0, 8)}...</Text>
+              <Ionicons name="copy-outline" size={12} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
           </Animated.View>
         </SafeAreaView>
       </LinearGradient>
@@ -539,5 +534,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: Fonts.bold,
     color: colors.white,
+  },
+  patientIdContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginTop: 10,
+    gap: 6,
+  },
+  patientIdText: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: "rgba(255, 255, 255, 0.9)",
   },
 });

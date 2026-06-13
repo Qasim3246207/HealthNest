@@ -9,6 +9,7 @@ import { useAuthContext } from "@/hooks/useFirebaseAuth";
 import MedicalRecordService, { MedicalRecord as MedicalRecordType, RecordType as RecordTypeEnum } from "@/services/MedicalRecordService";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -19,8 +20,11 @@ import {
     Text,
     TouchableOpacity,
     View,
+    Modal,
+    Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AppButton from "@/component/AppButton";
 
 type FilterType = "All" | "Lab Reports" | "Prescriptions" | "Diagnoses";
 
@@ -30,6 +34,8 @@ const MedicalRecordScreen = () => {
   const [records, setRecords] = useState<MedicalRecordType[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<MedicalRecordType | null>(null);
+  const [isModalVisible, setIsModalVisible] = useState(false);
   const router = useRouter();
   const { user } = useAuthContext();
 
@@ -104,12 +110,17 @@ const MedicalRecordScreen = () => {
         console.error("Error marking as viewed:", error);
       }
     }
-    console.log("View report:", record.id);
+    setSelectedRecord(record);
+    setIsModalVisible(true);
   };
 
-  const handleDownloadReport = (record: MedicalRecordType) => {
+  const handleDownloadReport = async (record: MedicalRecordType) => {
     if (record.fileUrl) {
-      console.log("Download report:", record.fileUrl);
+      try {
+        await WebBrowser.openBrowserAsync(record.fileUrl);
+      } catch (error) {
+        console.error("Error opening report:", error);
+      }
     }
   };
 
@@ -132,7 +143,7 @@ const MedicalRecordScreen = () => {
       >
         <SafeAreaView edges={["top"]}>
           <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>Medical Records</Text>
+            <Text style={styles.headerTitle}>Report Results</Text>
             <TouchableOpacity onPress={() => router.push("/(protected)/notifications") }>
               <Ionicons name="notifications-outline" size={20} color={colors.white} />
             </TouchableOpacity>
@@ -214,7 +225,7 @@ const MedicalRecordScreen = () => {
               reportId={record.id.substring(0, 12)}
               onPress={() => handleViewReport(record)}
               onView={() => handleViewReport(record)}
-              onDownload={() => handleDownloadReport(record)}
+              onDownload={record.fileUrl ? () => handleDownloadReport(record) : undefined}
               onShare={() => handleShareReport(record)}
             />
           ))
@@ -230,6 +241,114 @@ const MedicalRecordScreen = () => {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Result Details Modal */}
+      <Modal
+        visible={isModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalType}>Digital Report</Text>
+                <Text style={styles.modalTitle}>Lab Results</Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsModalVisible(false)} style={styles.closeBtn}>
+                <Ionicons name="close" size={24} color={colors.black} />
+              </TouchableOpacity>
+            </View>
+
+            {selectedRecord && (
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+                {/* Official Header Look */}
+                <View style={styles.reportHeader}>
+                   <View style={styles.labInfo}>
+                      <Text style={styles.labName}>{selectedRecord.providerName}</Text>
+                      <Text style={styles.labTag}>Certified Diagnostic Laboratory</Text>
+                   </View>
+                   <View style={styles.reportBadge}>
+                      <Ionicons name="checkmark-seal" size={20} color={colors.primary} />
+                      <Text style={styles.badgeText}>OFFICIAL</Text>
+                   </View>
+                </View>
+
+                {/* Patient / Record Meta */}
+                <View style={styles.metaGrid}>
+                   <View style={styles.metaCol}>
+                      <Text style={styles.metaLabel}>PATIENT NAME</Text>
+                      <Text style={styles.metaValue}>{user?.firstname} {user?.lastname}</Text>
+                   </View>
+                   <View style={styles.metaCol}>
+                      <Text style={styles.metaLabel}>REPORT DATE</Text>
+                      <Text style={styles.metaValue}>{selectedRecord.date}</Text>
+                   </View>
+                </View>
+
+                <View style={styles.metaGrid}>
+                   <View style={styles.metaCol}>
+                      <Text style={styles.metaLabel}>TEST TYPE</Text>
+                      <Text style={styles.metaValue}>{selectedRecord.title}</Text>
+                   </View>
+                   <View style={styles.metaCol}>
+                      <Text style={styles.metaLabel}>ID</Text>
+                      <Text style={styles.metaValue}>#{selectedRecord.id.substring(0, 8).toUpperCase()}</Text>
+                   </View>
+                </View>
+
+                {/* Main Results Section */}
+                <View style={styles.resultContainer}>
+                  <Text style={styles.resultHeading}>TEST RESULTS & ANALYSIS</Text>
+                  
+                  {/* Digital Document Display */}
+                  {selectedRecord.fileUrl && selectedRecord.fileUrl.startsWith('data:image') && (
+                    <View style={styles.attachedImageContainer}>
+                       <Image 
+                          source={{ uri: selectedRecord.fileUrl }} 
+                          style={styles.attachedImage}
+                          resizeMode="contain"
+                       />
+                       <Text style={styles.imageLabel}>Shared Document</Text>
+                    </View>
+                  )}
+
+                  {selectedRecord.fileUrl && selectedRecord.fileUrl.startsWith('data:application/pdf') && (
+                    <View style={styles.attachedDocNotice}>
+                       <Ionicons name="document-text" size={32} color={colors.primary} />
+                       <Text style={styles.docNoticeText}>PDF Document Shared</Text>
+                       <Text style={styles.docSubText}>Click Download to view full PDF</Text>
+                    </View>
+                  )}
+
+                  <View style={styles.resultContent}>
+                    <Text style={styles.resultPrimaryText}>
+                      {selectedRecord.notes || "No additional analysis was provided for this report."}
+                    </Text>
+                  </View>
+                  <View style={styles.footerNote}>
+                     <Text style={styles.noteText}>* This is a digitally generated report directly from the laboratory.</Text>
+                  </View>
+                </View>
+
+                {selectedRecord.fileUrl ? (
+                  <AppButton
+                    title={selectedRecord.fileUrl.startsWith('data:') ? "View Full Document" : "Download PDF Version"}
+                    icon="eye-outline"
+                    onPress={() => handleDownloadReport(selectedRecord)}
+                    style={{ marginTop: 24 }}
+                  />
+                ) : (
+                  <View style={styles.digitalOnlyNotice}>
+                    <Text style={styles.digitalOnlyText}>This is a paperless digital-only report.</Text>
+                  </View>
+                )}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -322,4 +441,186 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 40,
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 24,
+    height: "90%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 24,
+  },
+  modalType: {
+    fontSize: 12,
+    fontFamily: Fonts.bold,
+    color: colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontFamily: Fonts.bold,
+    color: colors.black,
+    marginTop: 2,
+  },
+  closeBtn: {
+     padding: 4,
+     backgroundColor: '#F5F5F5',
+     borderRadius: 12,
+  },
+  reportHeader: {
+     flexDirection: 'row',
+     justifyContent: 'space-between',
+     alignItems: 'center',
+     paddingBottom: 20,
+     borderBottomWidth: 1,
+     borderBottomColor: '#F0F0F0',
+     marginBottom: 20,
+  },
+  labName: {
+     fontSize: 18,
+     fontFamily: Fonts.bold,
+     color: colors.black,
+  },
+  labTag: {
+     fontSize: 12,
+     fontFamily: Fonts.regular,
+     color: colors.gray,
+  },
+  reportBadge: {
+     flexDirection: 'row',
+     alignItems: 'center',
+     gap: 4,
+     backgroundColor: colors.primary + '10',
+     paddingHorizontal: 10,
+     paddingVertical: 4,
+     borderRadius: 8,
+  },
+  badgeText: {
+     fontSize: 10,
+     fontFamily: Fonts.bold,
+     color: colors.primary,
+  },
+  metaGrid: {
+     flexDirection: 'row',
+     marginBottom: 16,
+     gap: 16,
+  },
+  metaCol: {
+     flex: 1,
+  },
+  metaLabel: {
+     fontSize: 10,
+     fontFamily: Fonts.bold,
+     color: colors.gray,
+     marginBottom: 4,
+  },
+  metaValue: {
+     fontSize: 14,
+     fontFamily: Fonts.semiBold,
+     color: colors.black,
+  },
+  resultContainer: {
+     backgroundColor: '#FAFAFA',
+     borderRadius: 20,
+     padding: 20,
+     borderWidth: 1,
+     borderColor: '#EEEEEE',
+     marginTop: 8,
+  },
+  resultHeading: {
+     fontSize: 13,
+     fontFamily: Fonts.bold,
+     color: colors.black,
+     marginBottom: 12,
+     textTransform: 'uppercase',
+     letterSpacing: 0.5,
+  },
+  resultContent: {
+     minHeight: 120,
+  },
+  resultPrimaryText: {
+     fontSize: 16,
+     fontFamily: Fonts.regular,
+     color: colors.text,
+     lineHeight: 24,
+  },
+  footerNote: {
+     marginTop: 20,
+     paddingTop: 12,
+     borderTopWidth: 1,
+     borderTopColor: '#EEEEEE',
+  },
+  noteText: {
+     fontSize: 11,
+     fontFamily: Fonts.regular,
+     color: colors.gray,
+     fontStyle: 'italic',
+  },
+  digitalOnlyNotice: {
+    alignItems: 'center',
+    marginTop: 30,
+  },
+  digitalOnlyText: {
+    fontSize: 12,
+    fontFamily: Fonts.medium,
+    color: colors.gray,
+  },
+  attachedImageContainer: {
+    width: '100%',
+    height: 300,
+    backgroundColor: '#000',
+    borderRadius: 12,
+    marginBottom: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  attachedImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imageLabel: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    color: colors.white,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    fontSize: 10,
+    fontFamily: Fonts.bold,
+  },
+  attachedDocNotice: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary + '08',
+    padding: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    marginBottom: 20,
+  },
+  docNoticeText: {
+    fontSize: 16,
+    fontFamily: Fonts.bold,
+    color: colors.black,
+    marginTop: 12,
+  },
+  docSubText: {
+    fontSize: 12,
+    fontFamily: Fonts.regular,
+    color: colors.gray,
+    marginTop: 4,
+  }
 });
